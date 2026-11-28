@@ -5,6 +5,7 @@
 package mina.cikal.view;
 
 import com.github.lgooddatepicker.components.DatePicker;
+import java.awt.Color;
 import java.awt.Window;
 import java.beans.Beans;
 import java.sql.SQLException;
@@ -81,7 +82,10 @@ public class PembenihanView extends javax.swing.JPanel {
         btnSimpan.addActionListener(e -> simpanPembenihan());
         btnUbah.addActionListener(e -> ubahPembenihan());
         btnHapus.addActionListener(e -> hapusPembenihan());
-        btnBersihkan.addActionListener(e -> resetForm());
+        btnBersihkan.addActionListener(e -> {
+            loadTableData();
+            resetForm();
+        });
 
         btnLihatAktivitas.addActionListener(e -> bukaAktivitasTerpilih());
         btnLihatHasilSortir.addActionListener(e -> bukaHasilSortirTerpilih());
@@ -137,8 +141,12 @@ public class PembenihanView extends javax.swing.JPanel {
                 }
             }
             cmbIndukanJantan.removeAllItems();
-            for (Indukan j : listJantan) {
-                cmbIndukanJantan.addItem(j.toString());
+            if (listJantan.isEmpty()) {
+                cmbIndukanJantan.addItem("(Tidak ada Jantan Tersedia)");
+            } else {
+                for (Indukan j : listJantan) {
+                    cmbIndukanJantan.addItem(j.toString());
+                }
             }
 
             listBetinaPool = pembenihanDAO.findIndukanTersedia("Betina");
@@ -158,7 +166,8 @@ public class PembenihanView extends javax.swing.JPanel {
     }
 
     /**
-     * Memfilter daftar combo betina agar hanya menampilkan indukan berstrain sama dengan jantan (AB-04).
+     * Memfilter daftar combo betina agar hanya menampilkan indukan berstrain sama dengan jantan (AB-04),
+     * serta memperbarui status ketersediaan indukan per strain pada lblInfoIndukan.
      */
     private void filterBetinaByJantan(int selectBetinaId) {
         isPopulating = true;
@@ -166,7 +175,8 @@ public class PembenihanView extends javax.swing.JPanel {
             cmbIndukanBetina.removeAllItems();
             listBetinaFiltered = new ArrayList<>();
             int idxJantan = cmbIndukanJantan.getSelectedIndex();
-            if (idxJantan < 0 || idxJantan >= listJantan.size()) {
+            if (listJantan.isEmpty() || idxJantan < 0 || idxJantan >= listJantan.size()) {
+                cmbIndukanBetina.addItem("(Pilih Jantan Tersedia dahulu)");
                 return;
             }
             String strainJantan = listJantan.get(idxJantan).getStrain();
@@ -180,13 +190,72 @@ public class PembenihanView extends javax.swing.JPanel {
                     }
                 }
             }
-            if (targetIdx >= 0) {
+            if (listBetinaFiltered.isEmpty()) {
+                cmbIndukanBetina.addItem("(Tidak ada Betina " + strainJantan + " Tersedia)");
+            } else if (targetIdx >= 0) {
                 cmbIndukanBetina.setSelectedIndex(targetIdx);
-            } else if (!listBetinaFiltered.isEmpty()) {
+            } else {
                 cmbIndukanBetina.setSelectedIndex(0);
             }
         } finally {
             isPopulating = false;
+            updateInfoIndukan();
+        }
+    }
+
+    private int countTersediaByStrain(List<Indukan> list, String strain) {
+        int count = 0;
+        for (Indukan ind : list) {
+            if ("Tersedia".equalsIgnoreCase(ind.getStatusIndukan())
+                    && strain.equalsIgnoreCase(ind.getStrain())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private void updateInfoIndukan() {
+        int jMut = countTersediaByStrain(listJantan, "Mutiara");
+        int jMas = countTersediaByStrain(listJantan, "Masamo");
+        int bMut = countTersediaByStrain(listBetinaPool, "Mutiara");
+        int bMas = countTersediaByStrain(listBetinaPool, "Masamo");
+
+        String ringkasanStok = "Stok Tersedia: Mutiara (" + jMut + " Jantan, " + bMut
+                + " Betina) | Masamo (" + jMas + " Jantan, " + bMas + " Betina).";
+
+        List<String> belumLengkap = new ArrayList<>();
+        if (jMut == 0 && bMut > 0) {
+            belumLengkap.add("Mutiara (" + bMut + " Betina belum tampil karena butuh Jantan Mutiara Tersedia)");
+        } else if (bMut == 0 && jMut > 0) {
+            belumLengkap.add("Mutiara (" + jMut + " Jantan belum punya pasangan Betina Mutiara)");
+        }
+        if (jMas == 0 && bMas > 0) {
+            belumLengkap.add("Masamo (" + bMas + " Betina belum tampil karena butuh Jantan Masamo Tersedia)");
+        } else if (bMas == 0 && jMas > 0) {
+            belumLengkap.add("Masamo (" + jMas + " Jantan belum punya pasangan Betina Masamo)");
+        }
+
+        int idxJantan = cmbIndukanJantan.getSelectedIndex();
+        String strainSelected = (!listJantan.isEmpty() && idxJantan >= 0 && idxJantan < listJantan.size())
+                ? listJantan.get(idxJantan).getStrain() : null;
+
+        if (listJantan.isEmpty()) {
+            lblInfoIndukan.setForeground(new Color(180, 83, 9));
+            lblInfoIndukan.setText("<html>Belum ada indukan Jantan Tersedia. Perkawinan wajib sesama strain "
+                    + "(Mutiara x Mutiara / Masamo x Masamo).<br>" + ringkasanStok + "</html>");
+        } else if (listBetinaFiltered.isEmpty() && strainSelected != null) {
+            lblInfoIndukan.setForeground(new Color(201, 42, 42));
+            lblInfoIndukan.setText("<html>Belum ada Betina strain <b>" + strainSelected
+                    + "</b> berstatus Tersedia (kawin silang antar strain dilarang).<br>"
+                    + ringkasanStok + "</html>");
+        } else if (!belumLengkap.isEmpty()) {
+            lblInfoIndukan.setForeground(new Color(180, 83, 9));
+            lblInfoIndukan.setText("<html>Kawin wajib sesama strain (Mutiara x Mutiara / Masamo x Masamo) - "
+                    + String.join("; ", belumLengkap) + ".<br>" + ringkasanStok + "</html>");
+        } else {
+            lblInfoIndukan.setForeground(new Color(108, 117, 125));
+            lblInfoIndukan.setText("<html>Kawin wajib sesama strain (Mutiara x Mutiara / Masamo x Masamo); "
+                    + "hanya indukan Tersedia yang dapat dipilih.<br>" + ringkasanStok + "</html>");
         }
     }
 
@@ -274,14 +343,25 @@ public class PembenihanView extends javax.swing.JPanel {
             return null;
         }
         int idxJantan = cmbIndukanJantan.getSelectedIndex();
-        if (idxJantan < 0 || idxJantan >= listJantan.size()) {
+        if (listJantan.isEmpty() || idxJantan < 0 || idxJantan >= listJantan.size()) {
             JOptionPane.showMessageDialog(this, "Pilih indukan jantan berstatus Tersedia terlebih dahulu.",
                     "Validasi Input", JOptionPane.WARNING_MESSAGE);
             return null;
         }
+        Indukan jantan = listJantan.get(idxJantan);
         int idxBetina = cmbIndukanBetina.getSelectedIndex();
-        if (idxBetina < 0 || idxBetina >= listBetinaFiltered.size()) {
-            JOptionPane.showMessageDialog(this, "Tidak ada indukan betina dengan strain yang sama dan siap digunakan.",
+        if (listBetinaFiltered.isEmpty() || idxBetina < 0 || idxBetina >= listBetinaFiltered.size()) {
+            JOptionPane.showMessageDialog(this,
+                    "Tidak ada indukan betina strain " + jantan.getStrain() + " berstatus Tersedia.\n"
+                    + "Perkawinan tidak dapat dicampur antar strain (hanya sesama strain: Mutiara x Mutiara atau Masamo x Masamo).",
+                    "Validasi Pasangan Indukan", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        Indukan betina = listBetinaFiltered.get(idxBetina);
+        if (jantan.getStrain() == null || !jantan.getStrain().equalsIgnoreCase(betina.getStrain())) {
+            JOptionPane.showMessageDialog(this,
+                    "Perkawinan silang antar strain tidak diperbolehkan (AB-04).\n"
+                    + "Hanya boleh sesama strain: Mutiara x Mutiara atau Masamo x Masamo.",
                     "Validasi Pasangan Indukan", JOptionPane.WARNING_MESSAGE);
             return null;
         }
@@ -685,7 +765,7 @@ public class PembenihanView extends javax.swing.JPanel {
 
         lblInfoIndukan.setFont(new java.awt.Font("Segoe UI", 2, 11)); // NOI18N
         lblInfoIndukan.setForeground(new java.awt.Color(108, 117, 125));
-        lblInfoIndukan.setText("Daftar combo jantan/betina hanya menampilkan indukan berstatus Tersedia; combo betina difilter mengikuti strain jantan.");
+        lblInfoIndukan.setText("Kawin wajib sesama strain (Mutiara x Mutiara / Masamo x Masamo); hanya indukan Tersedia yang dapat dipilih.");
 
         javax.swing.GroupLayout layout = new javax.swing.GroupLayout(this);
         this.setLayout(layout);

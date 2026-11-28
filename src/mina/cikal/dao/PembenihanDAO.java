@@ -194,40 +194,43 @@ public class PembenihanDAO {
 
         try (Connection conn = KoneksiDB.getConnection()) {
             conn.setAutoCommit(false);
-            try (PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
-                ps.setString(1, p.getKodePembenihan());
-                ps.setInt(2, p.getIdKolam());
-                ps.setInt(3, p.getIdIndukanJantan());
-                ps.setInt(4, p.getIdIndukanBetina());
-                ps.setInt(5, p.getIdUser());
-                ps.setDate(6, p.getTanggalMulai());
-                if (p.getTanggalSelesai() != null) {
-                    ps.setDate(7, p.getTanggalSelesai());
-                } else {
-                    ps.setNull(7, Types.DATE);
-                }
-                if (p.getPerkiraanJumlahTelur() != null) {
-                    ps.setInt(8, p.getPerkiraanJumlahTelur());
-                } else {
-                    ps.setNull(8, Types.INTEGER);
-                }
-                ps.setString(9, p.getStatusPembenihan());
-                String cat = p.getCatatan() != null ? p.getCatatan().trim() : "";
-                if (cat.isEmpty()) {
-                    ps.setNull(10, Types.VARCHAR);
-                } else {
-                    ps.setString(10, cat);
-                }
-                ps.executeUpdate();
-
-                int generatedId = 0;
-                try (ResultSet keys = ps.getGeneratedKeys()) {
-                    if (keys.next()) {
-                        generatedId = keys.getInt(1);
+            try {
+                validatePasanganSameStrain(conn, p.getIdIndukanJantan(), p.getIdIndukanBetina());
+                try (PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+                    ps.setString(1, p.getKodePembenihan());
+                    ps.setInt(2, p.getIdKolam());
+                    ps.setInt(3, p.getIdIndukanJantan());
+                    ps.setInt(4, p.getIdIndukanBetina());
+                    ps.setInt(5, p.getIdUser());
+                    ps.setDate(6, p.getTanggalMulai());
+                    if (p.getTanggalSelesai() != null) {
+                        ps.setDate(7, p.getTanggalSelesai());
+                    } else {
+                        ps.setNull(7, Types.DATE);
                     }
+                    if (p.getPerkiraanJumlahTelur() != null) {
+                        ps.setInt(8, p.getPerkiraanJumlahTelur());
+                    } else {
+                        ps.setNull(8, Types.INTEGER);
+                    }
+                    ps.setString(9, p.getStatusPembenihan());
+                    String cat = p.getCatatan() != null ? p.getCatatan().trim() : "";
+                    if (cat.isEmpty()) {
+                        ps.setNull(10, Types.VARCHAR);
+                    } else {
+                        ps.setString(10, cat);
+                    }
+                    ps.executeUpdate();
+
+                    int generatedId = 0;
+                    try (ResultSet keys = ps.getGeneratedKeys()) {
+                        if (keys.next()) {
+                            generatedId = keys.getInt(1);
+                        }
+                    }
+                    conn.commit();
+                    return generatedId;
                 }
-                conn.commit();
-                return generatedId;
             } catch (SQLException ex) {
                 conn.rollback();
                 throw ex;
@@ -271,6 +274,7 @@ public class PembenihanDAO {
                 if (p.getIdIndukanBetina() != oldBetina) {
                     ensureIndukanTersedia(conn, p.getIdIndukanBetina(), "Indukan betina pengganti");
                 }
+                validatePasanganSameStrain(conn, p.getIdIndukanJantan(), p.getIdIndukanBetina());
 
                 try (PreparedStatement ps = conn.prepareStatement(updateSql)) {
                     ps.setInt(1, p.getIdKolam());
@@ -357,6 +361,48 @@ public class PembenihanDAO {
                     throw new SQLException(label + " harus berstatus Tersedia.", "45000", 1644);
                 }
             }
+        }
+    }
+
+    /**
+     * Memastikan pasangan indukan berjenis kelamin Jantan-Betina dan berasal dari strain yang sama (AB-04).
+     */
+    private void validatePasanganSameStrain(Connection conn, int idJantan, int idBetina) throws SQLException {
+        String sql = "SELECT id_indukan, jenis_kelamin, strain FROM indukan WHERE id_indukan IN (?, ?)";
+        String jkJantan = null;
+        String strainJantan = null;
+        String jkBetina = null;
+        String strainBetina = null;
+
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, idJantan);
+            ps.setInt(2, idBetina);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    int id = rs.getInt("id_indukan");
+                    if (id == idJantan) {
+                        jkJantan = rs.getString("jenis_kelamin");
+                        strainJantan = rs.getString("strain");
+                    }
+                    if (id == idBetina) {
+                        jkBetina = rs.getString("jenis_kelamin");
+                        strainBetina = rs.getString("strain");
+                    }
+                }
+            }
+        }
+
+        if (!"Jantan".equalsIgnoreCase(jkJantan)) {
+            throw new SQLException("Indukan jantan harus berjenis Jantan.", "45000", 1644);
+        }
+        if (!"Betina".equalsIgnoreCase(jkBetina)) {
+            throw new SQLException("Indukan betina harus berjenis Betina.", "45000", 1644);
+        }
+        if (strainJantan == null || !strainJantan.equalsIgnoreCase(strainBetina)) {
+            throw new SQLException(
+                    "Perkawinan silang antar strain tidak diperbolehkan (AB-04). "
+                    + "Pasangan indukan wajib sesama strain (Mutiara x Mutiara atau Masamo x Masamo).",
+                    "45000", 1644);
         }
     }
 
