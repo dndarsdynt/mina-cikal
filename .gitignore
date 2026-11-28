@@ -1,0 +1,13 @@
+# NetBeans build & private user files
+build/
+dist/
+nbproject/private/
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*.log
+Test*.java
+Test*.class
+Render*.java
+Render*.class
