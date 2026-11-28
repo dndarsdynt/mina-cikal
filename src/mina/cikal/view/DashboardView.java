@@ -4,19 +4,122 @@
  */
 package mina.cikal.view;
 
+import java.awt.Window;
+import java.beans.Beans;
+import java.sql.SQLException;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableModel;
+import mina.cikal.dao.DashboardDAO;
+import mina.cikal.model.User;
+import mina.cikal.util.DatePickerUtil;
+import mina.cikal.util.KoneksiDB;
+import mina.cikal.util.UserSession;
+
 /**
  * DashboardView - Tampilan Beranda & Ringkasan Sistem Informasi
- * Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal (Tahap 1 Prototipe UI)
+ * Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal
  * 
  * @author azlir
  */
 public class DashboardView extends javax.swing.JPanel {
 
+    private final DashboardDAO dashboardDAO = new DashboardDAO();
+    private final DecimalFormat intFormat;
+    private List<DashboardDAO.ActiveCycle> activeCycles = new ArrayList<>();
+
     /**
      * Creates new form DashboardView
      */
     public DashboardView() {
+        DecimalFormatSymbols sym = DecimalFormatSymbols.getInstance(Locale.of("id", "ID"));
+        sym.setGroupingSeparator('.');
+        this.intFormat = new DecimalFormat("#,##0", sym);
+
         initComponents();
+        initEvents();
+        if (!Beans.isDesignTime()) {
+            applyGreeting();
+            loadDashboardData();
+        }
+    }
+
+    private void initEvents() {
+        btnLihatPembenihan.addActionListener(e -> {
+            Window win = SwingUtilities.getWindowAncestor(this);
+            if (win instanceof MainFrame mf) {
+                mf.openPembenihanView();
+            }
+        });
+
+        btnLihatHasilSortir.addActionListener(e -> {
+            Window win = SwingUtilities.getWindowAncestor(this);
+            if (win instanceof MainFrame mf) {
+                int row = tblPembenihan.getSelectedRow();
+                if (row >= 0 && row < activeCycles.size()) {
+                    mf.openHasilSortirView(activeCycles.get(row).getIdPembenihan());
+                } else {
+                    mf.openHasilSortirView();
+                }
+            }
+        });
+    }
+
+    private void applyGreeting() {
+        User user = UserSession.getCurrentUser();
+        if (user != null) {
+            lblSapaan.setText("Selamat datang, " + user.getNamaLengkap()
+                    + " (" + user.getPeran() + ") - Ringkasan operasional pembenihan UMKM Mina Cikal");
+        }
+    }
+
+    public void loadDashboardData() {
+        DefaultTableModel model = (DefaultTableModel) tblPembenihan.getModel();
+        model.setRowCount(0);
+        try {
+            DashboardDAO.Summary s = dashboardDAO.loadSummary();
+            lblValCard1.setText(intFormat.format(s.getTotalKolam()));
+            lblSubCard1.setText(s.getKolamAktif() + " kolam terpakai");
+
+            lblValCard2.setText(intFormat.format(s.getTotalIndukanTersedia()));
+            lblSubCard2.setText(s.getJantanTersedia() + " J / " + s.getBetinaTersedia()
+                    + " B (" + s.getPasanganSejenisSiap() + " psg)");
+
+            lblValCard3.setText(intFormat.format(s.getPembenihanAktif()));
+            lblSubCard3.setText(s.getPembenihanAktif() > 0 ? "Siklus berlangsung" : "Belum ada siklus aktif");
+
+            lblValCard4.setText(intFormat.format(s.getHasilSortirBulanIni()));
+            lblSubCard4.setText("Ekor benih bulan ini");
+
+            activeCycles = s.getActiveCycles();
+            for (DashboardDAO.ActiveCycle row : activeCycles) {
+                model.addRow(new Object[]{
+                    row.getKodePembenihan(),
+                    row.getKolamDisplay(),
+                    row.getJantanDisplay(),
+                    row.getBetinaDisplay(),
+                    DatePickerUtil.formatTanggal(row.getTanggalMulai()),
+                    row.getAktivitasTerakhirDisplay(),
+                    row.getStatusPembenihan()
+                });
+            }
+        } catch (SQLException ex) {
+            lblValCard1.setText("-");
+            lblValCard2.setText("-");
+            lblValCard3.setText("-");
+            lblValCard4.setText("-");
+            lblSubCard1.setText("Gagal memuat");
+            lblSubCard2.setText("Gagal memuat");
+            lblSubCard3.setText("Gagal memuat");
+            lblSubCard4.setText("Gagal memuat");
+            JOptionPane.showMessageDialog(this, KoneksiDB.formatError(ex),
+                    "Kesalahan Basis Data", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     /**

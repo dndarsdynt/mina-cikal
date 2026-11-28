@@ -124,4 +124,19 @@ public class UserDAO {
                 rs.getTimestamp("created_at")
         );
     }
+
+    /**
+     * Memetakan kesalahan SQL tabel users ke pesan bahasa Indonesia yang mudah dipahami.
+     */
+    public static String formatError(SQLException ex) {
+        int code = ex.getErrorCode();
+        String msg = ex.getMessage() != null ? ex.getMessage() : "";
+        if (code == 1062 || msg.contains("uq_users_username") || msg.contains("Duplicate entry")) {
+            return "Username tersebut sudah digunakan oleh akun lain. Gunakan username berbeda.";
+        }
+        if (code == 1451 || msg.contains("fk_pembenihan_user") || msg.contains("foreign key constraint")) {
+            return "Akun petugas tidak dapat dihapus karena sudah pernah mencatat data pembenihan. Nonaktifkan centang 'Akun aktif' melalui Ubah.";
+        }
+        return KoneksiDB.formatError(ex);
+    }
 }

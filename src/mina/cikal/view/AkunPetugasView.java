@@ -4,19 +4,251 @@
  */
 package mina.cikal.view;
 
+import java.beans.Beans;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import javax.swing.JOptionPane;
+import javax.swing.table.DefaultTableModel;
+import mina.cikal.dao.UserDAO;
+import mina.cikal.model.User;
+import mina.cikal.util.UserSession;
+
 /**
- * AkunPetugasView - Form Kelola Akun Petugas (Khusus Pemilik)
- * Sistem Informasi Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal (Tahap 1 Prototipe UI)
+ * AkunPetugasView - Form Kelola Akun Petugas (Khusus Pemilik, KF-13, KNF-01, KNF-02)
+ * Sistem Informasi Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal
  * 
  * @author azlir
  */
 public class AkunPetugasView extends javax.swing.JPanel {
+
+    private static final int MIN_PASSWORD_LENGTH = 6;
+    private final UserDAO userDAO = new UserDAO();
+    private List<User> listPetugas = new ArrayList<>();
+    private int selectedUserId = -1;
 
     /**
      * Creates new form AkunPetugasView
      */
     public AkunPetugasView() {
         initComponents();
+        applyAccessControl();
+        initEvents();
+        if (!Beans.isDesignTime()) {
+            resetForm();
+            if (UserSession.isPemilik()) {
+                loadData();
+            } else {
+                ((DefaultTableModel) tblPetugas.getModel()).setRowCount(0);
+            }
+        }
+    }
+
+    private void applyAccessControl() {
+        boolean isPemilik = UserSession.isPemilik();
+        btnTambah.setEnabled(isPemilik);
+        btnUbah.setEnabled(isPemilik);
+        btnHapus.setEnabled(isPemilik);
+    }
+
+    private void initEvents() {
+        btnTambah.addActionListener(e -> tambahPetugas());
+        btnUbah.addActionListener(e -> ubahPetugas());
+        btnHapus.addActionListener(e -> hapusPetugas());
+        btnBersihkan.addActionListener(e -> resetForm());
+
+        tblPetugas.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                pilihBarisTabel();
+            }
+        });
+    }
+
+    public void loadData() {
+        DefaultTableModel model = (DefaultTableModel) tblPetugas.getModel();
+        model.setRowCount(0);
+        try {
+            listPetugas = userDAO.findAllPetugas();
+            for (User u : listPetugas) {
+                model.addRow(new Object[]{
+                    u.getUsername(),
+                    u.getNamaLengkap(),
+                    u.getPeran(),
+                    u.isStatusAktif() ? "Aktif" : "Nonaktif"
+                });
+            }
+        } catch (SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, UserDAO.formatError(ex),
+                    "Kesalahan Basis Data", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void resetForm() {
+        selectedUserId = -1;
+        tblPetugas.clearSelection();
+        txtUsername.setText("");
+        txtNamaLengkap.setText("");
+        txtKataSandi.setText("");
+        txtKonfirmasiSandi.setText("");
+        chkAkunAktif.setSelected(true);
+        txtUsername.requestFocus();
+    }
+
+    private void pilihBarisTabel() {
+        int row = tblPetugas.getSelectedRow();
+        if (row >= 0 && row < listPetugas.size()) {
+            User u = listPetugas.get(row);
+            selectedUserId = u.getIdUser();
+            txtUsername.setText(u.getUsername());
+            txtNamaLengkap.setText(u.getNamaLengkap());
+            chkAkunAktif.setSelected(u.isStatusAktif());
+            txtKataSandi.setText("");
+            txtKonfirmasiSandi.setText("");
+        }
+    }
+
+    private String[] validateAndExtractInput(boolean isInsert) {
+        if (!UserSession.isPemilik()) {
+            JOptionPane.showMessageDialog(this, "Akses ditolak: hanya Pemilik yang dapat mengelola akun Petugas.",
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        String username = txtUsername.getText().trim();
+        if (!username.matches("^[a-zA-Z0-9._-]{3,30}$")) {
+            JOptionPane.showMessageDialog(this,
+                    "Username wajib diisi (3-30 karakter, hanya huruf, angka, titik, garis bawah, atau tanda hubung tanpa spasi).",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            txtUsername.requestFocus();
+            return null;
+        }
+        String nama = txtNamaLengkap.getText().trim();
+        if (nama.isEmpty() || nama.length() > 100) {
+            JOptionPane.showMessageDialog(this, "Nama lengkap wajib diisi (maksimal 100 karakter).",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            txtNamaLengkap.requestFocus();
+            return null;
+        }
+
+        char[] pwChars = txtKataSandi.getPassword();
+        char[] konfChars = txtKonfirmasiSandi.getPassword();
+        try {
+            String pw = new String(pwChars);
+            String konf = new String(konfChars);
+            if (isInsert) {
+                if (pw.isEmpty()) {
+                    JOptionPane.showMessageDialog(this, "Kata sandi wajib diisi untuk akun petugas baru.",
+                            "Validasi Input", JOptionPane.WARNING_MESSAGE);
+                    txtKataSandi.requestFocus();
+                    return null;
+                }
+            }
+            if (!pw.isEmpty() || !konf.isEmpty()) {
+                if (pw.length() < MIN_PASSWORD_LENGTH) {
+                    JOptionPane.showMessageDialog(this,
+                            "Kata sandi minimal " + MIN_PASSWORD_LENGTH + " karakter.",
+                            "Validasi Input", JOptionPane.WARNING_MESSAGE);
+                    txtKataSandi.requestFocus();
+                    return null;
+                }
+                if (!pw.equals(konf)) {
+                    JOptionPane.showMessageDialog(this,
+                            "Kata sandi dan konfirmasi kata sandi tidak cocok.",
+                            "Validasi Input", JOptionPane.WARNING_MESSAGE);
+                    txtKonfirmasiSandi.requestFocus();
+                    return null;
+                }
+                return new String[]{username, nama, pw};
+            }
+            return new String[]{username, nama, null};
+        } finally {
+            Arrays.fill(pwChars, '\0');
+            Arrays.fill(konfChars, '\0');
+        }
+    }
+
+    private void tambahPetugas() {
+        String[] data = validateAndExtractInput(true);
+        if (data == null) {
+            return;
+        }
+        try {
+            userDAO.insertPetugas(data[0], data[1], data[2], chkAkunAktif.isSelected());
+            JOptionPane.showMessageDialog(this, "Akun petugas \"" + data[0] + "\" berhasil ditambahkan.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadData();
+            resetForm();
+        } catch (SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, UserDAO.formatError(ex),
+                    "Gagal Menyimpan Akun", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void ubahPetugas() {
+        if (selectedUserId <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris akun petugas pada tabel yang ingin diubah terlebih dahulu.",
+                    "Pilih Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String[] data = validateAndExtractInput(false);
+        if (data == null) {
+            return;
+        }
+        try {
+            userDAO.updatePetugas(selectedUserId, data[0], data[1], data[2], chkAkunAktif.isSelected());
+            JOptionPane.showMessageDialog(this, "Data akun petugas \"" + data[0] + "\" berhasil diperbarui.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadData();
+            resetForm();
+        } catch (SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, UserDAO.formatError(ex),
+                    "Gagal Mengubah Akun", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void hapusPetugas() {
+        if (!UserSession.isPemilik()) {
+            JOptionPane.showMessageDialog(this, "Akses ditolak: hanya Pemilik yang dapat menghapus akun Petugas.",
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (selectedUserId <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris akun petugas pada tabel yang ingin dihapus terlebih dahulu.",
+                    "Pilih Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int konfirmasi = JOptionPane.showConfirmDialog(
+                this,
+                "Hapus akun petugas \"" + txtUsername.getText().trim() + "\"?",
+                "Konfirmasi Hapus Akun",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+        if (konfirmasi != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            userDAO.deletePetugas(selectedUserId);
+            JOptionPane.showMessageDialog(this, "Akun petugas berhasil dihapus.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadData();
+            resetForm();
+        } catch (SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, UserDAO.formatError(ex),
+                    "Gagal Menghapus Akun", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     /**

@@ -78,11 +78,13 @@
                   <Group type="103" groupAlignment="0" attributes="0">
                       <Component id="lblKetFilter" alignment="0" min="-2" max="-2" attributes="0"/>
                       <Group type="102" alignment="0" attributes="0">
-                          <Component id="btnTampilkan" min="-2" pref="120" max="-2" attributes="0"/>
+                          <Component id="btnTampilkan" min="-2" pref="115" max="-2" attributes="0"/>
                           <EmptySpace type="unrelated" max="-2" attributes="0"/>
-                          <Component id="btnEksporPdf" min="-2" pref="140" max="-2" attributes="0"/>
+                          <Component id="btnPratinjauCetak" min="-2" pref="150" max="-2" attributes="0"/>
                           <EmptySpace type="unrelated" max="-2" attributes="0"/>
-                          <Component id="btnReset" min="-2" pref="120" max="-2" attributes="0"/>
+                          <Component id="btnEksporPdf" min="-2" pref="135" max="-2" attributes="0"/>
+                          <EmptySpace type="unrelated" max="-2" attributes="0"/>
+                          <Component id="btnReset" min="-2" pref="110" max="-2" attributes="0"/>
                       </Group>
                       <Group type="102" alignment="0" attributes="0">
                           <Group type="103" groupAlignment="0" attributes="0">
@@ -92,7 +94,7 @@
                           <EmptySpace type="separate" max="-2" attributes="0"/>
                           <Group type="103" groupAlignment="0" max="-2" attributes="0">
                               <Component id="cmbKolam" max="32767" attributes="0"/>
-                              <Component id="cmbJenisLaporan" pref="238" max="32767" attributes="0"/>
+                              <Component id="cmbJenisLaporan" pref="210" max="32767" attributes="0"/>
                           </Group>
                           <Group type="103" groupAlignment="0" attributes="0">
                               <Group type="102" alignment="0" attributes="0">
@@ -107,7 +109,7 @@
                           <EmptySpace type="unrelated" max="-2" attributes="0"/>
                           <Group type="103" groupAlignment="0" max="-2" attributes="0">
                               <Component id="cmbPembenihan" max="32767" attributes="0"/>
-                              <Component id="txtTanggalDari" pref="120" max="32767" attributes="0"/>
+                              <Component id="txtTanggalDari" pref="134" max="32767" attributes="0"/>
                           </Group>
                           <EmptySpace type="unrelated" max="-2" attributes="0"/>
                           <Group type="103" groupAlignment="0" attributes="0">
@@ -116,12 +118,12 @@
                           </Group>
                           <EmptySpace type="unrelated" max="-2" attributes="0"/>
                           <Group type="103" groupAlignment="0" max="-2" attributes="0">
-                              <Component id="txtTanggalSampai" pref="120" max="32767" attributes="0"/>
+                              <Component id="txtTanggalSampai" pref="134" max="32767" attributes="0"/>
                               <Component id="cmbBak" max="32767" attributes="0"/>
                           </Group>
                       </Group>
                   </Group>
-                  <EmptySpace pref="148" max="32767" attributes="0"/>
+                  <EmptySpace pref="20" max="32767" attributes="0"/>
               </Group>
           </Group>
         </DimensionLayout>
@@ -151,6 +153,7 @@
                   <EmptySpace type="separate" max="-2" attributes="0"/>
                   <Group type="103" groupAlignment="3" attributes="0">
                       <Component id="btnTampilkan" alignment="3" min="-2" pref="32" max="-2" attributes="0"/>
+                      <Component id="btnPratinjauCetak" alignment="3" min="-2" pref="32" max="-2" attributes="0"/>
                       <Component id="btnEksporPdf" alignment="3" min="-2" pref="32" max="-2" attributes="0"/>
                       <Component id="btnReset" alignment="3" min="-2" pref="32" max="-2" attributes="0"/>
                   </Group>
@@ -342,6 +345,23 @@
           </Properties>
           <Events>
             <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnTampilkanActionPerformed"/>
+          </Events>
+        </Component>
+        <Component class="javax.swing.JButton" name="btnPratinjauCetak">
+          <Properties>
+            <Property name="background" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+              <Color blue="8a" green="5e" red="2c" type="rgb"/>
+            </Property>
+            <Property name="font" type="java.awt.Font" editor="org.netbeans.beaninfo.editors.FontEditor">
+              <Font name="Segoe UI" size="12" style="1"/>
+            </Property>
+            <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+              <Color blue="ff" green="ff" red="ff" type="rgb"/>
+            </Property>
+            <Property name="text" type="java.lang.String" value="Pratinjau Cetak"/>
+          </Properties>
+          <Events>
+            <EventHandler event="actionPerformed" listener="java.awt.event.ActionListener" parameters="java.awt.event.ActionEvent" handler="btnPratinjauCetakActionPerformed"/>
           </Events>
         </Component>
         <Component class="javax.swing.JButton" name="btnEksporPdf">

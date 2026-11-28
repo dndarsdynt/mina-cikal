@@ -7,7 +7,8 @@ Aplikasi desktop berbasis **Java Swing**, **JDBC (MySQL/MariaDB)**, dan **Jasper
 - `src/mina/cikal/view/` — Lapisan Presentation (`JFrame Form` & `JPanel Form` NetBeans GUI Builder `.java` + `.form`, tanpa query SQL).
 - `src/mina/cikal/model/` — Lapisan Model/Entity.
 - `src/mina/cikal/dao/` — Lapisan Akses Data (DAO + JDBC `PreparedStatement`).
-- `src/mina/cikal/util/` — Utilitas koneksi (`KoneksiDB`), keamanan kata sandi BCrypt (`PasswordUtil`), dan sesi hak akses (`UserSession`).
+- `src/mina/cikal/util/` — Utilitas koneksi (`KoneksiDB`), keamanan kata sandi BCrypt (`PasswordUtil`), sesi hak akses (`UserSession`), pemilih tanggal (`DatePickerUtil`), dan laporan JasperReports (`LaporanReportUtil`).
+- `src/mina/cikal/report/` — Templat `.jrxml` JasperReports 7.0.3 untuk Laporan Data Pembenihan, Riwayat Aktivitas, dan Hasil Sortir.
 - `config/db.properties` — Konfigurasi koneksi server basis data (mendukung mode 1-tier maupun 2-tier).
 - `sql/db_mina_cikal.sql` — Skrip DDL 7 tabel berelasi (3NF), trigger, stored procedure, dan data awal.
 - `lib/` — Pustaka eksternal (`mysql-connector-j`, `jbcrypt`, `LGoodDatePicker`, dan `JasperReports 7.0.3`).
@@ -32,6 +33,7 @@ Setiap tahap pengembangan disimpan dalam commit terpisah beserta **Git Tag**:
 - `tahap2-modul1-login-rbac` — Implementasi Login/Logout BCrypt, sesi pengguna, dan hak akses Pemilik vs Petugas.
 - `tahap2-modul2-master-data` — Implementasi CRUD Data Kolam & Data Indukan (kode otomatis `J001`/`B001`, filter, pencarian, dan pembaruan status istirahat otomatis).
 - `tahap2-modul3-transaksi` — Implementasi transaksi Data Pembenihan, Aktivitas Pembenihan, Hasil Sortir (bak 1–10 + total otomatis), dan pemilih tanggal `LGoodDatePicker`.
+- `tahap2-modul4-dashboard-laporan-akun` — Implementasi Dashboard statistik langsung, Laporan + JasperViewer + ekspor PDF (`JasperReports 7.0.3`), dan Kelola Akun Petugas (BCrypt + RBAC Pemilik).
 
 ### Melihat Riwayat Commit & Tag
 ```bash

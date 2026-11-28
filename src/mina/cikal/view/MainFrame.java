@@ -92,11 +92,27 @@ public class MainFrame extends javax.swing.JFrame {
     }
 
     /**
+     * Membuka form Data Pembenihan dari Dashboard atau menu lain.
+     */
+    public void openPembenihanView() {
+        setActiveNav(btnNavPembenihan);
+        showView(new PembenihanView(), "Pembenihan - Data Pembenihan");
+    }
+
+    /**
      * Membuka form Aktivitas Pembenihan untuk siklus tertentu dari form Data Pembenihan (KF-08).
      */
     public void openAktivitasView(int idPembenihan) {
         setActiveNav(btnNavAktivitas);
         showView(new AktivitasView(idPembenihan), "Pembenihan - Aktivitas Pembenihan");
+    }
+
+    /**
+     * Membuka form Hasil Sortir (siklus default) dari Dashboard atau menu lain.
+     */
+    public void openHasilSortirView() {
+        setActiveNav(btnNavHasilSortir);
+        showView(new HasilSortirView(), "Pembenihan - Hasil Sortir");
     }
 
     /**
