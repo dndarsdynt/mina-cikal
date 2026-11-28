@@ -30,6 +30,7 @@ Setiap tahap pengembangan disimpan dalam commit terpisah beserta **Git Tag**:
 - `tahap1-desain-ui` — Prototipe visual 10 form Java Swing (`.java` + `.form` NetBeans GUI Builder).
 - `tahap2-setup-koneksi` — Penambahan pustaka JAR (`lib/`), `config/db.properties`, `KoneksiDB`, dan `PasswordUtil`.
 - `tahap2-modul1-login-rbac` — Implementasi Login/Logout BCrypt, sesi pengguna, dan hak akses Pemilik vs Petugas.
+- `tahap2-modul2-master-data` — Implementasi CRUD Data Kolam & Data Indukan (kode otomatis `J001`/`B001`, filter, pencarian, dan pembaruan status istirahat otomatis).
 
 ### Melihat Riwayat Commit & Tag
 ```bash

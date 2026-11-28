@@ -4,6 +4,16 @@
  */
 package mina.cikal.view;
 
+import java.beans.Beans;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JOptionPane;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.table.DefaultTableModel;
+import mina.cikal.dao.KolamDAO;
+import mina.cikal.model.Kolam;
 import mina.cikal.util.UserSession;
 
 /**
@@ -14,12 +24,21 @@ import mina.cikal.util.UserSession;
  */
 public class KolamView extends javax.swing.JPanel {
 
+    private final KolamDAO kolamDAO = new KolamDAO();
+    private List<Kolam> listKolam = new ArrayList<>();
+    private int selectedId = -1;
+
     /**
      * Creates new form KolamView
      */
     public KolamView() {
         initComponents();
         applyAccessControl();
+        initEvents();
+        if (!Beans.isDesignTime()) {
+            loadData();
+            resetForm();
+        }
     }
 
     /**
@@ -31,6 +50,203 @@ public class KolamView extends javax.swing.JPanel {
         btnUbah.setEnabled(canEdit);
         btnHapus.setEnabled(canEdit);
         lblInfoPetugas.setVisible(!canEdit);
+    }
+
+    private void initEvents() {
+        btnTambah.addActionListener(e -> tambahKolam());
+        btnUbah.addActionListener(e -> ubahKolam());
+        btnHapus.addActionListener(e -> hapusKolam());
+        btnBersihkan.addActionListener(e -> resetForm());
+
+        tblKolam.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                pilihBarisTabel();
+            }
+        });
+
+        txtCari.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                loadData();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                loadData();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                loadData();
+            }
+        });
+    }
+
+    public void loadData() {
+        DefaultTableModel model = (DefaultTableModel) tblKolam.getModel();
+        model.setRowCount(0);
+        try {
+            listKolam = kolamDAO.findAll(txtCari.getText());
+            for (Kolam k : listKolam) {
+                model.addRow(new Object[]{
+                    k.getKodeKolam(),
+                    k.getNamaKolam(),
+                    k.getKeterangan() != null ? k.getKeterangan() : "-"
+                });
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, KolamDAO.formatError(ex),
+                    "Kesalahan Basis Data", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void resetForm() {
+        selectedId = -1;
+        txtKodeKolam.setText("");
+        txtNamaKolam.setText("");
+        txtKeterangan.setText("");
+        tblKolam.clearSelection();
+        txtKodeKolam.requestFocus();
+    }
+
+    private void pilihBarisTabel() {
+        int row = tblKolam.getSelectedRow();
+        if (row >= 0 && row < listKolam.size()) {
+            Kolam k = listKolam.get(row);
+            selectedId = k.getIdKolam();
+            txtKodeKolam.setText(k.getKodeKolam());
+            txtNamaKolam.setText(k.getNamaKolam());
+            txtKeterangan.setText(k.getKeterangan() != null ? k.getKeterangan() : "");
+        }
+    }
+
+    private Kolam buildAndValidateInput() {
+        String kode = txtKodeKolam.getText().trim().toUpperCase();
+        String nama = txtNamaKolam.getText().trim();
+        String ket = txtKeterangan.getText().trim();
+
+        if (kode.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Kode kolam wajib diisi (contoh: K01).",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            txtKodeKolam.requestFocus();
+            return null;
+        }
+        if (kode.length() > 10) {
+            JOptionPane.showMessageDialog(this, "Kode kolam maksimal 10 karakter.",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            txtKodeKolam.requestFocus();
+            return null;
+        }
+        if (nama.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Nama kolam wajib diisi (contoh: Kolam 1).",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            txtNamaKolam.requestFocus();
+            return null;
+        }
+        if (nama.length() > 50) {
+            JOptionPane.showMessageDialog(this, "Nama kolam maksimal 50 karakter.",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            txtNamaKolam.requestFocus();
+            return null;
+        }
+        if (ket.length() > 255) {
+            JOptionPane.showMessageDialog(this, "Keterangan maksimal 255 karakter.",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            txtKeterangan.requestFocus();
+            return null;
+        }
+        return new Kolam(selectedId, kode, nama, ket.isEmpty() ? null : ket);
+    }
+
+    private void tambahKolam() {
+        if (!UserSession.isPemilik()) {
+            JOptionPane.showMessageDialog(this, "Akses ditolak: hanya Pemilik yang dapat menambah data kolam.",
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Kolam kolam = buildAndValidateInput();
+        if (kolam == null) {
+            return;
+        }
+        try {
+            kolamDAO.insert(kolam);
+            JOptionPane.showMessageDialog(this, "Data kolam berhasil ditambahkan.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadData();
+            resetForm();
+        } catch (SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, KolamDAO.formatError(ex),
+                    "Gagal Menyimpan Data", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void ubahKolam() {
+        if (!UserSession.isPemilik()) {
+            JOptionPane.showMessageDialog(this, "Akses ditolak: hanya Pemilik yang dapat mengubah data kolam.",
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (selectedId <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris data kolam pada tabel yang ingin diubah terlebih dahulu.",
+                    "Pilih Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Kolam kolam = buildAndValidateInput();
+        if (kolam == null) {
+            return;
+        }
+        try {
+            kolamDAO.update(kolam);
+            JOptionPane.showMessageDialog(this, "Data kolam berhasil diperbarui.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadData();
+            resetForm();
+        } catch (SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, KolamDAO.formatError(ex),
+                    "Gagal Mengubah Data", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void hapusKolam() {
+        if (!UserSession.isPemilik()) {
+            JOptionPane.showMessageDialog(this, "Akses ditolak: hanya Pemilik yang dapat menghapus data kolam.",
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (selectedId <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris data kolam pada tabel yang ingin dihapus terlebih dahulu.",
+                    "Pilih Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int konfirmasi = JOptionPane.showConfirmDialog(
+                this,
+                "Hapus data kolam \"" + txtKodeKolam.getText().trim() + " - " + txtNamaKolam.getText().trim() + "\"?",
+                "Konfirmasi Hapus",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE
+        );
+        if (konfirmasi != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            kolamDAO.delete(selectedId);
+            JOptionPane.showMessageDialog(this, "Data kolam berhasil dihapus.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadData();
+            resetForm();
+        } catch (SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, KolamDAO.formatError(ex),
+                    "Gagal Menghapus Data", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     /**

@@ -4,6 +4,20 @@
  */
 package mina.cikal.view;
 
+import java.beans.Beans;
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.swing.JOptionPane;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.table.DefaultTableModel;
+import mina.cikal.dao.IndukanDAO;
+import mina.cikal.model.Indukan;
 import mina.cikal.util.UserSession;
 
 /**
@@ -14,12 +28,29 @@ import mina.cikal.util.UserSession;
  */
 public class IndukanView extends javax.swing.JPanel {
 
+    private final IndukanDAO indukanDAO = new IndukanDAO();
+    private List<Indukan> listIndukan = new ArrayList<>();
+    private int selectedId = -1;
+    private String selectedOriginalGender = null;
+    private String selectedOriginalKode = null;
+    private final DecimalFormat beratFormat;
+
     /**
      * Creates new form IndukanView
      */
     public IndukanView() {
+        DecimalFormatSymbols sym = DecimalFormatSymbols.getInstance(Locale.of("id", "ID"));
+        sym.setGroupingSeparator('.');
+        sym.setDecimalSeparator(',');
+        this.beratFormat = new DecimalFormat("#,##0.##", sym);
+
         initComponents();
         applyAccessControl();
+        initEvents();
+        if (!Beans.isDesignTime()) {
+            loadData();
+            resetForm();
+        }
     }
 
     /**
@@ -30,6 +61,245 @@ public class IndukanView extends javax.swing.JPanel {
         btnTambah.setEnabled(canEdit);
         btnUbah.setEnabled(canEdit);
         btnHapus.setEnabled(canEdit);
+    }
+
+    private void initEvents() {
+        rbJantan.addActionListener(e -> updateKodeByGender());
+        rbBetina.addActionListener(e -> updateKodeByGender());
+
+        btnTambah.addActionListener(e -> tambahIndukan());
+        btnUbah.addActionListener(e -> ubahIndukan());
+        btnHapus.addActionListener(e -> hapusIndukan());
+        btnBersihkan.addActionListener(e -> resetForm());
+
+        cmbFilter.addActionListener(e -> loadData());
+
+        tblIndukan.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                pilihBarisTabel();
+            }
+        });
+
+        txtCari.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                loadData();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                loadData();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                loadData();
+            }
+        });
+    }
+
+    private String getSelectedJenisKelamin() {
+        return rbBetina.isSelected() ? "Betina" : "Jantan";
+    }
+
+    private void updateKodeByGender() {
+        String jk = getSelectedJenisKelamin();
+        if (selectedId > 0 && jk.equals(selectedOriginalGender) && selectedOriginalKode != null) {
+            txtKodeIndukan.setText(selectedOriginalKode);
+            return;
+        }
+        try {
+            txtKodeIndukan.setText(indukanDAO.generateNextKode(jk));
+        } catch (SQLException ex) {
+            txtKodeIndukan.setText("Betina".equals(jk) ? "B001" : "J001");
+        }
+    }
+
+    public void loadData() {
+        DefaultTableModel model = (DefaultTableModel) tblIndukan.getModel();
+        model.setRowCount(0);
+        try {
+            String filter = (String) cmbFilter.getSelectedItem();
+            listIndukan = indukanDAO.findAll(filter, txtCari.getText());
+            for (Indukan ind : listIndukan) {
+                model.addRow(new Object[]{
+                    ind.getKodeIndukan(),
+                    ind.getJenisKelamin(),
+                    ind.getStrain(),
+                    beratFormat.format(ind.getBeratGram()),
+                    ind.getStatusIndukan()
+                });
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, IndukanDAO.formatError(ex),
+                    "Kesalahan Basis Data", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void resetForm() {
+        selectedId = -1;
+        selectedOriginalGender = null;
+        selectedOriginalKode = null;
+        tblIndukan.clearSelection();
+        rbJantan.setSelected(true);
+        cmbStrain.setSelectedIndex(0);
+        cmbStatus.setSelectedItem("Tersedia");
+        txtBerat.setText("");
+        updateKodeByGender();
+        txtBerat.requestFocus();
+    }
+
+    private void pilihBarisTabel() {
+        int row = tblIndukan.getSelectedRow();
+        if (row >= 0 && row < listIndukan.size()) {
+            Indukan ind = listIndukan.get(row);
+            selectedId = ind.getIdIndukan();
+            selectedOriginalGender = ind.getJenisKelamin();
+            selectedOriginalKode = ind.getKodeIndukan();
+
+            txtKodeIndukan.setText(ind.getKodeIndukan());
+            if ("Betina".equalsIgnoreCase(ind.getJenisKelamin())) {
+                rbBetina.setSelected(true);
+            } else {
+                rbJantan.setSelected(true);
+            }
+            cmbStrain.setSelectedItem(ind.getStrain());
+            cmbStatus.setSelectedItem(ind.getStatusIndukan());
+            txtBerat.setText(ind.getBeratGram().stripTrailingZeros().toPlainString());
+        }
+    }
+
+    private Indukan buildAndValidateInput(boolean isInsert) {
+        String jk = getSelectedJenisKelamin();
+        String kode = txtKodeIndukan.getText().trim().toUpperCase();
+        if (isInsert) {
+            try {
+                kode = indukanDAO.generateNextKode(jk);
+                txtKodeIndukan.setText(kode);
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(this, IndukanDAO.formatError(ex),
+                        "Kesalahan Basis Data", JOptionPane.ERROR_MESSAGE);
+                return null;
+            }
+        }
+
+        String beratStr = txtBerat.getText().trim().replace(",", ".");
+        if (beratStr.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Berat indukan (gram) wajib diisi.",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            txtBerat.requestFocus();
+            return null;
+        }
+        BigDecimal berat;
+        try {
+            berat = new BigDecimal(beratStr);
+            if (berat.compareTo(BigDecimal.ZERO) <= 0 || berat.compareTo(new BigDecimal("999999.99")) > 0) {
+                JOptionPane.showMessageDialog(this, "Berat indukan harus lebih dari 0 dan maksimal 999.999,99 gram.",
+                        "Validasi Input", JOptionPane.WARNING_MESSAGE);
+                txtBerat.requestFocus();
+                return null;
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Berat indukan harus berupa angka yang valid (contoh: 1850).",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            txtBerat.requestFocus();
+            return null;
+        }
+
+        String strain = (String) cmbStrain.getSelectedItem();
+        String status = (String) cmbStatus.getSelectedItem();
+        return new Indukan(selectedId, kode, jk, strain, berat, status);
+    }
+
+    private void tambahIndukan() {
+        if (!UserSession.isPemilik()) {
+            JOptionPane.showMessageDialog(this, "Akses ditolak: hanya Pemilik yang dapat menambah data indukan.",
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Indukan ind = buildAndValidateInput(true);
+        if (ind == null) {
+            return;
+        }
+        try {
+            indukanDAO.insert(ind);
+            JOptionPane.showMessageDialog(this, "Data indukan " + ind.getKodeIndukan() + " berhasil ditambahkan.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadData();
+            resetForm();
+        } catch (SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, IndukanDAO.formatError(ex),
+                    "Gagal Menyimpan Data", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void ubahIndukan() {
+        if (!UserSession.isPemilik()) {
+            JOptionPane.showMessageDialog(this, "Akses ditolak: hanya Pemilik yang dapat mengubah data indukan.",
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (selectedId <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris data indukan pada tabel yang ingin diubah terlebih dahulu.",
+                    "Pilih Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Indukan ind = buildAndValidateInput(false);
+        if (ind == null) {
+            return;
+        }
+        try {
+            indukanDAO.update(ind);
+            JOptionPane.showMessageDialog(this, "Data indukan " + ind.getKodeIndukan() + " berhasil diperbarui.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadData();
+            resetForm();
+        } catch (SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, IndukanDAO.formatError(ex),
+                    "Gagal Mengubah Data", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void hapusIndukan() {
+        if (!UserSession.isPemilik()) {
+            JOptionPane.showMessageDialog(this, "Akses ditolak: hanya Pemilik yang dapat menghapus data indukan.",
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (selectedId <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris data indukan pada tabel yang ingin dihapus terlebih dahulu.",
+                    "Pilih Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int konfirmasi = JOptionPane.showConfirmDialog(
+                this,
+                "Hapus data indukan \"" + txtKodeIndukan.getText().trim() + "\"?",
+                "Konfirmasi Hapus",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE
+        );
+        if (konfirmasi != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            indukanDAO.delete(selectedId);
+            JOptionPane.showMessageDialog(this, "Data indukan berhasil dihapus.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadData();
+            resetForm();
+        } catch (SecurityException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(),
+                    "Akses Ditolak", JOptionPane.WARNING_MESSAGE);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, IndukanDAO.formatError(ex),
+                    "Gagal Menghapus Data", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     /**
@@ -192,7 +462,7 @@ public class IndukanView extends javax.swing.JPanel {
         lblFilter.setText("Filter:");
 
         cmbFilter.setFont(new java.awt.Font("Segoe UI", 0, 11)); // NOI18N
-        cmbFilter.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Semua", "Jantan", "Betina", "Tersedia", "Digunakan", "Istirahat" }));
+        cmbFilter.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Semua", "Jantan", "Betina", "Tersedia", "Digunakan", "Istirahat", "Tidak Aktif" }));
 
         txtCari.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
 
