@@ -4,16 +4,32 @@
  */
 package mina.cikal.view;
 
+import mina.cikal.util.UserSession;
+
 /**
  * IndukanView - Form Master Data Indukan (Jantan & Betina)
- * Sistem Informasi Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal (Tahap 1 Prototipe UI)
+ * Sistem Informasi Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal
  * 
  * @author azlir
  */
 public class IndukanView extends javax.swing.JPanel {
 
+    /**
+     * Creates new form IndukanView
+     */
     public IndukanView() {
         initComponents();
+        applyAccessControl();
+    }
+
+    /**
+     * Menonaktifkan tombol tambah, ubah, dan hapus bagi Petugas (KNF-02).
+     */
+    private void applyAccessControl() {
+        boolean canEdit = !UserSession.isLoggedIn() || UserSession.isPemilik();
+        btnTambah.setEnabled(canEdit);
+        btnUbah.setEnabled(canEdit);
+        btnHapus.setEnabled(canEdit);
     }
 
     /**

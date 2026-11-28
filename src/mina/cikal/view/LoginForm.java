@@ -4,15 +4,23 @@
  */
 package mina.cikal.view;
 
+import java.sql.SQLException;
+import javax.swing.JOptionPane;
+import mina.cikal.dao.UserDAO;
+import mina.cikal.model.User;
+import mina.cikal.util.KoneksiDB;
+import mina.cikal.util.UserSession;
+
 /**
  * Form Login - Sistem Informasi Pencatatan Pembenihan Ikan Lele
- * UMKM Mina Cikal (Tahap 1 Prototipe UI)
+ * UMKM Mina Cikal
  * 
  * @author azlir
  */
 public class LoginForm extends javax.swing.JFrame {
 
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(LoginForm.class.getName());
+    private final UserDAO userDAO = new UserDAO();
 
     /**
      * Creates new form LoginForm
@@ -20,6 +28,48 @@ public class LoginForm extends javax.swing.JFrame {
     public LoginForm() {
         initComponents();
         setLocationRelativeTo(null);
+        lblPesanError.setText(" ");
+        getRootPane().setDefaultButton(btnMasuk);
+    }
+
+    private void doLogin() {
+        String username = txtUsername.getText().trim();
+        String password = new String(txtPassword.getPassword());
+
+        if (username.isEmpty() || password.isEmpty()) {
+            lblPesanError.setText("Username dan kata sandi wajib diisi.");
+            if (username.isEmpty()) {
+                txtUsername.requestFocus();
+            } else {
+                txtPassword.requestFocus();
+            }
+            return;
+        }
+
+        try {
+            User user = userDAO.authenticate(username, password);
+            if (user == null) {
+                // KNF-01: Login gagal hanya menampilkan satu pesan umum
+                lblPesanError.setText("Username atau kata sandi salah.");
+                txtPassword.setText("");
+                txtPassword.requestFocus();
+                return;
+            }
+
+            UserSession.setCurrentUser(user);
+            lblPesanError.setText(" ");
+            new MainFrame().setVisible(true);
+            this.dispose();
+        } catch (SQLException ex) {
+            logger.log(java.util.logging.Level.SEVERE, "Kesalahan koneksi saat login", ex);
+            lblPesanError.setText("Gagal terhubung ke basis data.");
+            JOptionPane.showMessageDialog(
+                    this,
+                    KoneksiDB.formatError(ex),
+                    "Kesalahan Koneksi Basis Data",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
     }
 
     /**
@@ -162,7 +212,7 @@ public class LoginForm extends javax.swing.JFrame {
     }//GEN-LAST:event_chkShowPasswordActionPerformed
 
     private void btnMasukActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnMasukActionPerformed
-        // Handler UI Prototype
+        doLogin();
     }//GEN-LAST:event_btnMasukActionPerformed
 
     private void btnKeluarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnKeluarActionPerformed
@@ -170,7 +220,7 @@ public class LoginForm extends javax.swing.JFrame {
     }//GEN-LAST:event_btnKeluarActionPerformed
 
     private void txtPasswordActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_txtPasswordActionPerformed
-        // Handler UI Prototype
+        doLogin();
     }//GEN-LAST:event_txtPasswordActionPerformed
 
     /**

@@ -1,14 +1,28 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
+ */
 package mina.cikal.view;
+
+import java.awt.Color;
+import java.awt.Font;
+import javax.swing.JButton;
+import javax.swing.JOptionPane;
+import mina.cikal.model.User;
+import mina.cikal.util.KoneksiDB;
+import mina.cikal.util.UserSession;
 
 /**
  * MainFrame - Jendela Utama Sistem Informasi Pencatatan Pembenihan Ikan Lele
- * UMKM Mina Cikal (Tahap 1 Prototipe UI)
+ * UMKM Mina Cikal
  * 
  * @author azlir
  */
 public class MainFrame extends javax.swing.JFrame {
 
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(MainFrame.class.getName());
+    private static final Color COLOR_NAV_ACTIVE = new Color(44, 94, 138);
+    private static final Color COLOR_NAV_INACTIVE = new Color(27, 73, 101);
 
     /**
      * Creates new form MainFrame
@@ -16,7 +30,51 @@ public class MainFrame extends javax.swing.JFrame {
     public MainFrame() {
         initComponents();
         setLocationRelativeTo(null);
+        applyUserSession();
+        setActiveNav(btnNavDashboard);
         showView(new DashboardView(), "Dashboard / Beranda");
+    }
+
+    /**
+     * Menerapkan sesi pengguna aktif dan pembatasan menu sesuai hak akses (KF-01, KNF-02).
+     */
+    private void applyUserSession() {
+        User current = UserSession.getCurrentUser();
+        if (current != null) {
+            lblInfoPengguna.setText("Pengguna: " + current.getNamaLengkap() + "  |  Peran: " + current.getPeran());
+            boolean isPemilik = UserSession.isPemilik();
+            btnNavAkunPetugas.setVisible(isPemilik);
+            btnNavAkunPetugas.setEnabled(isPemilik);
+        } else {
+            lblInfoPengguna.setText("Pengguna: Belum Login  |  Peran: -");
+            btnNavAkunPetugas.setVisible(false);
+            btnNavAkunPetugas.setEnabled(false);
+        }
+
+        if (KoneksiDB.isConnected()) {
+            lblStatusBar.setText("Sistem Informasi Pencatatan Pembenihan Ikan Lele Mina Cikal  |  Basis Data: Terhubung (db_mina_cikal)  |  2026");
+        } else {
+            lblStatusBar.setText("Sistem Informasi Pencatatan Pembenihan Ikan Lele Mina Cikal  |  Basis Data: Terputus  |  2026");
+        }
+    }
+
+    /**
+     * Menandai tombol navigasi sidebar yang sedang aktif.
+     */
+    public void setActiveNav(JButton activeBtn) {
+        JButton[] navButtons = {
+            btnNavDashboard, btnNavKolam, btnNavIndukan, btnNavPembenihan,
+            btnNavAktivitas, btnNavHasilSortir, btnNavLaporan, btnNavAkunPetugas
+        };
+        for (JButton btn : navButtons) {
+            if (btn == activeBtn) {
+                btn.setBackground(COLOR_NAV_ACTIVE);
+                btn.setFont(new Font("Segoe UI", Font.BOLD, 12));
+            } else {
+                btn.setBackground(COLOR_NAV_INACTIVE);
+                btn.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+            }
+        }
     }
 
     /**
@@ -288,40 +346,67 @@ public class MainFrame extends javax.swing.JFrame {
     }// </editor-fold>//GEN-END:initComponents
 
     private void btnNavDashboardActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNavDashboardActionPerformed
+        setActiveNav(btnNavDashboard);
         showView(new DashboardView(), "Dashboard / Beranda");
     }//GEN-LAST:event_btnNavDashboardActionPerformed
 
     private void btnNavKolamActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNavKolamActionPerformed
+        setActiveNav(btnNavKolam);
         showView(new KolamView(), "Master Data - Data Kolam");
     }//GEN-LAST:event_btnNavKolamActionPerformed
 
     private void btnNavIndukanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNavIndukanActionPerformed
+        setActiveNav(btnNavIndukan);
         showView(new IndukanView(), "Master Data - Data Indukan");
     }//GEN-LAST:event_btnNavIndukanActionPerformed
 
     private void btnNavPembenihanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNavPembenihanActionPerformed
+        setActiveNav(btnNavPembenihan);
         showView(new PembenihanView(), "Pembenihan - Data Pembenihan");
     }//GEN-LAST:event_btnNavPembenihanActionPerformed
 
     private void btnNavAktivitasActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNavAktivitasActionPerformed
+        setActiveNav(btnNavAktivitas);
         showView(new AktivitasView(), "Pembenihan - Aktivitas Pembenihan");
     }//GEN-LAST:event_btnNavAktivitasActionPerformed
 
     private void btnNavHasilSortirActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNavHasilSortirActionPerformed
+        setActiveNav(btnNavHasilSortir);
         showView(new HasilSortirView(), "Pembenihan - Hasil Sortir");
     }//GEN-LAST:event_btnNavHasilSortirActionPerformed
 
     private void btnNavLaporanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNavLaporanActionPerformed
+        setActiveNav(btnNavLaporan);
         showView(new LaporanView(), "Laporan - Rekapitulasi Pembenihan & Sortir");
     }//GEN-LAST:event_btnNavLaporanActionPerformed
 
     private void btnNavAkunPetugasActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNavAkunPetugasActionPerformed
+        if (!UserSession.isPemilik()) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Akses ditolak: menu Kelola Akun Petugas hanya untuk Pemilik.",
+                    "Akses Ditolak",
+                    JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+        setActiveNav(btnNavAkunPetugas);
         showView(new AkunPetugasView(), "Pengaturan - Kelola Akun Petugas");
     }//GEN-LAST:event_btnNavAkunPetugasActionPerformed
 
     private void btnNavKeluarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnNavKeluarActionPerformed
-        new LoginForm().setVisible(true);
-        this.dispose();
+        int pilihan = JOptionPane.showConfirmDialog(
+                this,
+                "Apakah Anda yakin ingin keluar dari aplikasi?",
+                "Konfirmasi Keluar",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE
+        );
+        if (pilihan == JOptionPane.YES_OPTION) {
+            UserSession.clear();
+            new LoginForm().setVisible(true);
+            this.dispose();
+        }
     }//GEN-LAST:event_btnNavKeluarActionPerformed
 
     /**

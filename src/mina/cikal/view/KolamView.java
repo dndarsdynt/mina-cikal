@@ -4,16 +4,33 @@
  */
 package mina.cikal.view;
 
+import mina.cikal.util.UserSession;
+
 /**
  * KolamView - Form Master Data Kolam
- * Sistem Informasi Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal (Tahap 1 Prototipe UI)
+ * Sistem Informasi Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal
  * 
  * @author azlir
  */
 public class KolamView extends javax.swing.JPanel {
 
+    /**
+     * Creates new form KolamView
+     */
     public KolamView() {
         initComponents();
+        applyAccessControl();
+    }
+
+    /**
+     * Menonaktifkan tombol tambah, ubah, dan hapus bagi Petugas (KNF-02).
+     */
+    private void applyAccessControl() {
+        boolean canEdit = !UserSession.isLoggedIn() || UserSession.isPemilik();
+        btnTambah.setEnabled(canEdit);
+        btnUbah.setEnabled(canEdit);
+        btnHapus.setEnabled(canEdit);
+        lblInfoPetugas.setVisible(!canEdit);
     }
 
     /**
