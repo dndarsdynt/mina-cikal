@@ -101,43 +101,43 @@
         <DimensionLayout dim="0">
           <Group type="103" groupAlignment="0" attributes="0">
               <Group type="102" alignment="0" attributes="0">
-                  <EmptySpace min="-2" pref="20" max="-2" attributes="0"/>
+                  <EmptySpace min="-2" pref="16" max="-2" attributes="0"/>
                   <Group type="103" groupAlignment="0" attributes="0">
                       <Component id="lblKodePembenihan" min="-2" max="-2" attributes="0"/>
                       <Component id="lblKolam" min="-2" max="-2" attributes="0"/>
                       <Component id="lblIndukanJantan" min="-2" max="-2" attributes="0"/>
                       <Component id="lblIndukanBetina" min="-2" max="-2" attributes="0"/>
                   </Group>
-                  <EmptySpace min="-2" pref="16" max="-2" attributes="0"/>
+                  <EmptySpace min="-2" pref="12" max="-2" attributes="0"/>
                   <Group type="103" groupAlignment="0" max="-2" attributes="0">
-                      <Component id="txtKodePembenihan" pref="210" max="32767" attributes="0"/>
+                      <Component id="txtKodePembenihan" pref="180" max="32767" attributes="0"/>
                       <Component id="cmbKolam" max="32767" attributes="0"/>
                       <Component id="cmbIndukanJantan" max="32767" attributes="0"/>
                       <Component id="cmbIndukanBetina" max="32767" attributes="0"/>
                   </Group>
-                  <EmptySpace min="-2" pref="35" max="-2" attributes="0"/>
+                  <EmptySpace min="-2" pref="20" max="-2" attributes="0"/>
                   <Group type="103" groupAlignment="0" attributes="0">
                       <Component id="lblTglMulai" min="-2" max="-2" attributes="0"/>
                       <Component id="lblTglSelesai" min="-2" max="-2" attributes="0"/>
                       <Component id="lblPerkiraanTelur" min="-2" max="-2" attributes="0"/>
                       <Component id="lblStatus" min="-2" max="-2" attributes="0"/>
                   </Group>
-                  <EmptySpace min="-2" pref="18" max="-2" attributes="0"/>
+                  <EmptySpace min="-2" pref="12" max="-2" attributes="0"/>
                   <Group type="103" groupAlignment="0" attributes="0">
                       <Group type="102" attributes="0">
                           <Group type="103" groupAlignment="0" max="-2" attributes="0">
-                              <Component id="txtTglMulai" pref="120" max="32767" attributes="0"/>
+                              <Component id="txtTglMulai" pref="138" max="32767" attributes="0"/>
                               <Component id="txtTglSelesai" max="32767" attributes="0"/>
                           </Group>
-                          <EmptySpace min="-2" pref="20" max="-2" attributes="0"/>
+                          <EmptySpace min="-2" pref="16" max="-2" attributes="0"/>
                           <Component id="lblCatatan" min="-2" max="-2" attributes="0"/>
-                          <EmptySpace type="unrelated" max="-2" attributes="0"/>
-                          <Component id="txtCatatan" max="32767" attributes="0"/>
+                          <EmptySpace min="-2" pref="8" max="-2" attributes="0"/>
+                          <Component id="txtCatatan" pref="120" max="32767" attributes="0"/>
                       </Group>
-                      <Component id="txtPerkiraanTelur" min="-2" pref="150" max="-2" attributes="0"/>
-                      <Component id="cmbStatus" min="-2" pref="150" max="-2" attributes="0"/>
+                      <Component id="txtPerkiraanTelur" min="-2" pref="138" max="-2" attributes="0"/>
+                      <Component id="cmbStatus" min="-2" pref="138" max="-2" attributes="0"/>
                   </Group>
-                  <EmptySpace min="-2" pref="20" max="-2" attributes="0"/>
+                  <EmptySpace min="-2" pref="16" max="-2" attributes="0"/>
               </Group>
           </Group>
         </DimensionLayout>

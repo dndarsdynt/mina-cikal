@@ -4,19 +4,450 @@
  */
 package mina.cikal.view;
 
+import com.github.lgooddatepicker.components.DatePicker;
+import java.awt.Window;
+import java.beans.Beans;
+import java.sql.SQLException;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableModel;
+import mina.cikal.dao.PembenihanDAO;
+import mina.cikal.model.Indukan;
+import mina.cikal.model.Kolam;
+import mina.cikal.model.Pembenihan;
+import mina.cikal.util.DatePickerUtil;
+import mina.cikal.util.UserSession;
+
 /**
  * PembenihanView - Form Siklus Data Pembenihan
- * Sistem Informasi Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal (Tahap 1 Prototipe UI)
+ * Sistem Informasi Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal
  * 
  * @author azlir
  */
 public class PembenihanView extends javax.swing.JPanel {
 
+    private final PembenihanDAO pembenihanDAO = new PembenihanDAO();
+    private DatePicker dpTglMulai;
+    private DatePicker dpTglSelesai;
+
+    private List<Kolam> listKolam = new ArrayList<>();
+    private List<Indukan> listJantan = new ArrayList<>();
+    private List<Indukan> listBetinaPool = new ArrayList<>();
+    private List<Indukan> listBetinaFiltered = new ArrayList<>();
+    private List<Pembenihan> listPembenihan = new ArrayList<>();
+
+    private int selectedIdPembenihan = -1;
+    private boolean isPopulating = false;
+    private final DecimalFormat intFormat;
+
     /**
      * Creates new form PembenihanView
      */
     public PembenihanView() {
+        DecimalFormatSymbols sym = DecimalFormatSymbols.getInstance(Locale.of("id", "ID"));
+        sym.setGroupingSeparator('.');
+        this.intFormat = new DecimalFormat("#,##0", sym);
+
         initComponents();
+        dpTglMulai = DatePickerUtil.replaceTextField(pnlFormInput, txtTglMulai, false);
+        dpTglSelesai = DatePickerUtil.replaceTextField(pnlFormInput, txtTglSelesai, true);
+        initEvents();
+
+        if (!Beans.isDesignTime()) {
+            loadAllData();
+            resetForm();
+        }
+    }
+
+    private void initEvents() {
+        cmbIndukanJantan.addActionListener(e -> {
+            if (!isPopulating) {
+                filterBetinaByJantan(-1);
+            }
+        });
+
+        dpTglMulai.addDateChangeListener(e -> {
+            if (!isPopulating && selectedIdPembenihan <= 0 && e.getNewDate() != null) {
+                updateGeneratedKode(e.getNewDate());
+            }
+        });
+
+        btnSimpan.addActionListener(e -> simpanPembenihan());
+        btnUbah.addActionListener(e -> ubahPembenihan());
+        btnHapus.addActionListener(e -> hapusPembenihan());
+        btnBersihkan.addActionListener(e -> resetForm());
+
+        btnLihatAktivitas.addActionListener(e -> bukaAktivitasTerpilih());
+        btnLihatHasilSortir.addActionListener(e -> bukaHasilSortirTerpilih());
+
+        tblPembenihan.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && !isPopulating) {
+                pilihBarisTabel();
+            }
+        });
+    }
+
+    public void loadAllData() {
+        loadTableData();
+        loadReferensiCombo(-1, -1);
+    }
+
+    private void loadTableData() {
+        DefaultTableModel model = (DefaultTableModel) tblPembenihan.getModel();
+        model.setRowCount(0);
+        try {
+            listPembenihan = pembenihanDAO.findAll();
+            for (Pembenihan p : listPembenihan) {
+                model.addRow(new Object[]{
+                    p.getKodePembenihan(),
+                    p.getKodeKolam(),
+                    p.getKodeJantan(),
+                    p.getKodeBetina(),
+                    DatePickerUtil.formatTanggal(p.getTanggalMulai()),
+                    DatePickerUtil.formatTanggal(p.getTanggalSelesai()),
+                    p.getStatusPembenihan()
+                });
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, PembenihanDAO.formatError(ex),
+                    "Kesalahan Basis Data", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void loadReferensiCombo(int includeJantanId, int includeBetinaId) {
+        isPopulating = true;
+        try {
+            listKolam = pembenihanDAO.findAllKolam();
+            cmbKolam.removeAllItems();
+            for (Kolam k : listKolam) {
+                cmbKolam.addItem(k.toString());
+            }
+
+            listJantan = pembenihanDAO.findIndukanTersedia("Jantan");
+            if (includeJantanId > 0 && listJantan.stream().noneMatch(i -> i.getIdIndukan() == includeJantanId)) {
+                Indukan currentJ = pembenihanDAO.findIndukanById(includeJantanId);
+                if (currentJ != null) {
+                    listJantan.add(0, currentJ);
+                }
+            }
+            cmbIndukanJantan.removeAllItems();
+            for (Indukan j : listJantan) {
+                cmbIndukanJantan.addItem(j.toString());
+            }
+
+            listBetinaPool = pembenihanDAO.findIndukanTersedia("Betina");
+            if (includeBetinaId > 0 && listBetinaPool.stream().noneMatch(i -> i.getIdIndukan() == includeBetinaId)) {
+                Indukan currentB = pembenihanDAO.findIndukanById(includeBetinaId);
+                if (currentB != null) {
+                    listBetinaPool.add(0, currentB);
+                }
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, PembenihanDAO.formatError(ex),
+                    "Kesalahan Basis Data", JOptionPane.ERROR_MESSAGE);
+        } finally {
+            isPopulating = false;
+        }
+        filterBetinaByJantan(includeBetinaId);
+    }
+
+    /**
+     * Memfilter daftar combo betina agar hanya menampilkan indukan berstrain sama dengan jantan (AB-04).
+     */
+    private void filterBetinaByJantan(int selectBetinaId) {
+        isPopulating = true;
+        try {
+            cmbIndukanBetina.removeAllItems();
+            listBetinaFiltered = new ArrayList<>();
+            int idxJantan = cmbIndukanJantan.getSelectedIndex();
+            if (idxJantan < 0 || idxJantan >= listJantan.size()) {
+                return;
+            }
+            String strainJantan = listJantan.get(idxJantan).getStrain();
+            int targetIdx = -1;
+            for (Indukan b : listBetinaPool) {
+                if (strainJantan.equalsIgnoreCase(b.getStrain())) {
+                    listBetinaFiltered.add(b);
+                    cmbIndukanBetina.addItem(b.toString());
+                    if (b.getIdIndukan() == selectBetinaId) {
+                        targetIdx = listBetinaFiltered.size() - 1;
+                    }
+                }
+            }
+            if (targetIdx >= 0) {
+                cmbIndukanBetina.setSelectedIndex(targetIdx);
+            } else if (!listBetinaFiltered.isEmpty()) {
+                cmbIndukanBetina.setSelectedIndex(0);
+            }
+        } finally {
+            isPopulating = false;
+        }
+    }
+
+    private void updateGeneratedKode(LocalDate tglMulai) {
+        try {
+            txtKodePembenihan.setText(pembenihanDAO.generateNextKode(tglMulai));
+        } catch (SQLException ex) {
+            txtKodePembenihan.setText("PB-" + java.time.format.DateTimeFormatter.ofPattern("yyyyMM").format(tglMulai) + "-001");
+        }
+    }
+
+    private void resetForm() {
+        selectedIdPembenihan = -1;
+        tblPembenihan.clearSelection();
+        loadReferensiCombo(-1, -1);
+        LocalDate today = LocalDate.now();
+        isPopulating = true;
+        try {
+            dpTglMulai.setDate(today);
+            dpTglSelesai.setDate(null);
+            if (!listKolam.isEmpty()) {
+                cmbKolam.setSelectedIndex(0);
+            }
+            if (!listJantan.isEmpty()) {
+                cmbIndukanJantan.setSelectedIndex(0);
+            }
+            cmbStatus.setSelectedItem("Berjalan");
+            txtPerkiraanTelur.setText("");
+            txtCatatan.setText("");
+        } finally {
+            isPopulating = false;
+        }
+        filterBetinaByJantan(-1);
+        updateGeneratedKode(today);
+    }
+
+    private void pilihBarisTabel() {
+        int row = tblPembenihan.getSelectedRow();
+        if (row < 0 || row >= listPembenihan.size()) {
+            return;
+        }
+        Pembenihan p = listPembenihan.get(row);
+        selectedIdPembenihan = p.getIdPembenihan();
+        txtKodePembenihan.setText(p.getKodePembenihan());
+
+        loadReferensiCombo(p.getIdIndukanJantan(), p.getIdIndukanBetina());
+
+        isPopulating = true;
+        try {
+            for (int i = 0; i < listKolam.size(); i++) {
+                if (listKolam.get(i).getIdKolam() == p.getIdKolam()) {
+                    cmbKolam.setSelectedIndex(i);
+                    break;
+                }
+            }
+            for (int i = 0; i < listJantan.size(); i++) {
+                if (listJantan.get(i).getIdIndukan() == p.getIdIndukanJantan()) {
+                    cmbIndukanJantan.setSelectedIndex(i);
+                    break;
+                }
+            }
+        } finally {
+            isPopulating = false;
+        }
+        filterBetinaByJantan(p.getIdIndukanBetina());
+
+        isPopulating = true;
+        try {
+            dpTglMulai.setDate(p.getTanggalMulai() != null ? p.getTanggalMulai().toLocalDate() : null);
+            dpTglSelesai.setDate(p.getTanggalSelesai() != null ? p.getTanggalSelesai().toLocalDate() : null);
+            txtPerkiraanTelur.setText(p.getPerkiraanJumlahTelur() != null
+                    ? intFormat.format(p.getPerkiraanJumlahTelur()) : "");
+            cmbStatus.setSelectedItem(p.getStatusPembenihan());
+            txtCatatan.setText(p.getCatatan() != null ? p.getCatatan() : "");
+        } finally {
+            isPopulating = false;
+        }
+    }
+
+    private Pembenihan buildAndValidateInput(boolean isInsert) {
+        int idxKolam = cmbKolam.getSelectedIndex();
+        if (idxKolam < 0 || idxKolam >= listKolam.size()) {
+            JOptionPane.showMessageDialog(this, "Pilih kolam pembenihan terlebih dahulu.",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        int idxJantan = cmbIndukanJantan.getSelectedIndex();
+        if (idxJantan < 0 || idxJantan >= listJantan.size()) {
+            JOptionPane.showMessageDialog(this, "Pilih indukan jantan berstatus Tersedia terlebih dahulu.",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        int idxBetina = cmbIndukanBetina.getSelectedIndex();
+        if (idxBetina < 0 || idxBetina >= listBetinaFiltered.size()) {
+            JOptionPane.showMessageDialog(this, "Tidak ada indukan betina dengan strain yang sama dan siap digunakan.",
+                    "Validasi Pasangan Indukan", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+
+        LocalDate tglMulai = DatePickerUtil.readValidatedDate(dpTglMulai, "Tanggal mulai", true);
+        if (tglMulai == null) {
+            return null;
+        }
+        LocalDate tglSelesai = DatePickerUtil.readValidatedDate(dpTglSelesai, "Tanggal selesai", false);
+        if (DatePickerUtil.hasInvalidRawText(dpTglSelesai)) {
+            return null;
+        }
+        if (tglSelesai != null && tglSelesai.isBefore(tglMulai)) {
+            JOptionPane.showMessageDialog(this, "Tanggal selesai tidak boleh lebih awal dari tanggal mulai.",
+                    "Validasi Tanggal", JOptionPane.WARNING_MESSAGE);
+            dpTglSelesai.getComponentDateTextField().requestFocus();
+            return null;
+        }
+
+        String status = (String) cmbStatus.getSelectedItem();
+        if ("Selesai".equals(status) && tglSelesai == null) {
+            tglSelesai = LocalDate.now().isBefore(tglMulai) ? tglMulai : LocalDate.now();
+            dpTglSelesai.setDate(tglSelesai);
+        }
+
+        Integer perkiraanTelur = null;
+        String telurStr = txtPerkiraanTelur.getText().trim().replace(".", "").replace(",", "");
+        if (!telurStr.isEmpty()) {
+            try {
+                int val = Integer.parseInt(telurStr);
+                if (val < 0) {
+                    JOptionPane.showMessageDialog(this, "Perkiraan jumlah telur tidak boleh negatif.",
+                            "Validasi Input", JOptionPane.WARNING_MESSAGE);
+                    txtPerkiraanTelur.requestFocus();
+                    return null;
+                }
+                perkiraanTelur = val;
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this, "Perkiraan jumlah telur harus berupa angka bulat (contoh: 80000).",
+                        "Validasi Input", JOptionPane.WARNING_MESSAGE);
+                txtPerkiraanTelur.requestFocus();
+                return null;
+            }
+        }
+
+        Pembenihan p = new Pembenihan();
+        p.setIdPembenihan(selectedIdPembenihan);
+        if (isInsert) {
+            try {
+                String kode = pembenihanDAO.generateNextKode(tglMulai);
+                txtKodePembenihan.setText(kode);
+                p.setKodePembenihan(kode);
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(this, PembenihanDAO.formatError(ex),
+                        "Kesalahan Basis Data", JOptionPane.ERROR_MESSAGE);
+                return null;
+            }
+        } else {
+            p.setKodePembenihan(txtKodePembenihan.getText().trim());
+        }
+
+        p.setIdKolam(listKolam.get(idxKolam).getIdKolam());
+        p.setIdIndukanJantan(listJantan.get(idxJantan).getIdIndukan());
+        p.setIdIndukanBetina(listBetinaFiltered.get(idxBetina).getIdIndukan());
+        p.setIdUser(UserSession.getCurrentUserId() > 0 ? UserSession.getCurrentUserId() : 1);
+        p.setTanggalMulai(DatePickerUtil.toSqlDate(tglMulai));
+        p.setTanggalSelesai(DatePickerUtil.toSqlDate(tglSelesai));
+        p.setPerkiraanJumlahTelur(perkiraanTelur);
+        p.setStatusPembenihan(status);
+        p.setCatatan(txtCatatan.getText().trim());
+        return p;
+    }
+
+    private void simpanPembenihan() {
+        Pembenihan p = buildAndValidateInput(true);
+        if (p == null) {
+            return;
+        }
+        try {
+            pembenihanDAO.insert(p);
+            JOptionPane.showMessageDialog(this,
+                    "Siklus pembenihan " + p.getKodePembenihan() + " berhasil disimpan.\n"
+                    + "Status kedua indukan otomatis diperbarui.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadTableData();
+            resetForm();
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, PembenihanDAO.formatError(ex),
+                    "Gagal Menyimpan Siklus", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void ubahPembenihan() {
+        if (selectedIdPembenihan <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris siklus pembenihan pada tabel yang ingin diubah terlebih dahulu.",
+                    "Pilih Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Pembenihan p = buildAndValidateInput(false);
+        if (p == null) {
+            return;
+        }
+        try {
+            pembenihanDAO.update(p);
+            JOptionPane.showMessageDialog(this,
+                    "Data siklus pembenihan " + p.getKodePembenihan() + " berhasil diperbarui.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadTableData();
+            resetForm();
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, PembenihanDAO.formatError(ex),
+                    "Gagal Mengubah Siklus", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void hapusPembenihan() {
+        if (selectedIdPembenihan <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris siklus pembenihan pada tabel yang ingin dihapus terlebih dahulu.",
+                    "Pilih Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int konfirmasi = JOptionPane.showConfirmDialog(
+                this,
+                "Hapus siklus pembenihan \"" + txtKodePembenihan.getText().trim() + "\"?\n"
+                + "Seluruh riwayat aktivitas dan hasil sortir terkait siklus ini juga akan ikut terhapus.",
+                "Konfirmasi Hapus Siklus",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+        if (konfirmasi != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            pembenihanDAO.delete(selectedIdPembenihan);
+            JOptionPane.showMessageDialog(this, "Siklus pembenihan berhasil dihapus.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadTableData();
+            resetForm();
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, PembenihanDAO.formatError(ex),
+                    "Gagal Menghapus Siklus", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void bukaAktivitasTerpilih() {
+        if (selectedIdPembenihan <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih salah satu siklus pada tabel terlebih dahulu.",
+                    "Pilih Siklus", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        Window win = SwingUtilities.getWindowAncestor(this);
+        if (win instanceof MainFrame mf) {
+            mf.openAktivitasView(selectedIdPembenihan);
+        }
+    }
+
+    private void bukaHasilSortirTerpilih() {
+        if (selectedIdPembenihan <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih salah satu siklus pada tabel terlebih dahulu.",
+                    "Pilih Siklus", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        Window win = SwingUtilities.getWindowAncestor(this);
+        if (win instanceof MainFrame mf) {
+            mf.openHasilSortirView(selectedIdPembenihan);
+        }
     }
 
     /**
@@ -136,37 +567,37 @@ public class PembenihanView extends javax.swing.JPanel {
         pnlFormInputLayout.setHorizontalGroup(
             pnlFormInputLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(pnlFormInputLayout.createSequentialGroup()
-                .addGap(20, 20, 20)
+                .addGap(16, 16, 16)
                 .addGroup(pnlFormInputLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(lblKodePembenihan)
                     .addComponent(lblKolam)
                     .addComponent(lblIndukanJantan)
                     .addComponent(lblIndukanBetina))
-                .addGap(16, 16, 16)
+                .addGap(12, 12, 12)
                 .addGroup(pnlFormInputLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                    .addComponent(txtKodePembenihan, javax.swing.GroupLayout.DEFAULT_SIZE, 210, Short.MAX_VALUE)
+                    .addComponent(txtKodePembenihan, javax.swing.GroupLayout.DEFAULT_SIZE, 180, Short.MAX_VALUE)
                     .addComponent(cmbKolam, 0, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(cmbIndukanJantan, 0, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
                     .addComponent(cmbIndukanBetina, 0, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
-                .addGap(35, 35, 35)
+                .addGap(20, 20, 20)
                 .addGroup(pnlFormInputLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addComponent(lblTglMulai)
                     .addComponent(lblTglSelesai)
                     .addComponent(lblPerkiraanTelur)
                     .addComponent(lblStatus))
-                .addGap(18, 18, 18)
+                .addGap(12, 12, 12)
                 .addGroup(pnlFormInputLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
                     .addGroup(pnlFormInputLayout.createSequentialGroup()
                         .addGroup(pnlFormInputLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING, false)
-                            .addComponent(txtTglMulai, javax.swing.GroupLayout.DEFAULT_SIZE, 120, Short.MAX_VALUE)
+                            .addComponent(txtTglMulai, javax.swing.GroupLayout.DEFAULT_SIZE, 138, Short.MAX_VALUE)
                             .addComponent(txtTglSelesai))
-                        .addGap(20, 20, 20)
+                        .addGap(16, 16, 16)
                         .addComponent(lblCatatan)
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                        .addComponent(txtCatatan))
-                    .addComponent(txtPerkiraanTelur, javax.swing.GroupLayout.PREFERRED_SIZE, 150, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(cmbStatus, javax.swing.GroupLayout.PREFERRED_SIZE, 150, javax.swing.GroupLayout.PREFERRED_SIZE))
-                .addGap(20, 20, 20))
+                        .addGap(8, 8, 8)
+                        .addComponent(txtCatatan, javax.swing.GroupLayout.DEFAULT_SIZE, 120, Short.MAX_VALUE))
+                    .addComponent(txtPerkiraanTelur, javax.swing.GroupLayout.PREFERRED_SIZE, 138, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(cmbStatus, javax.swing.GroupLayout.PREFERRED_SIZE, 138, javax.swing.GroupLayout.PREFERRED_SIZE))
+                .addGap(16, 16, 16))
         );
         pnlFormInputLayout.setVerticalGroup(
             pnlFormInputLayout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)

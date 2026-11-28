@@ -31,6 +31,7 @@ Setiap tahap pengembangan disimpan dalam commit terpisah beserta **Git Tag**:
 - `tahap2-setup-koneksi` — Penambahan pustaka JAR (`lib/`), `config/db.properties`, `KoneksiDB`, dan `PasswordUtil`.
 - `tahap2-modul1-login-rbac` — Implementasi Login/Logout BCrypt, sesi pengguna, dan hak akses Pemilik vs Petugas.
 - `tahap2-modul2-master-data` — Implementasi CRUD Data Kolam & Data Indukan (kode otomatis `J001`/`B001`, filter, pencarian, dan pembaruan status istirahat otomatis).
+- `tahap2-modul3-transaksi` — Implementasi transaksi Data Pembenihan, Aktivitas Pembenihan, Hasil Sortir (bak 1–10 + total otomatis), dan pemilih tanggal `LGoodDatePicker`.
 
 ### Melihat Riwayat Commit & Tag
 ```bash

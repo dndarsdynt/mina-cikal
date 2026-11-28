@@ -4,19 +4,327 @@
  */
 package mina.cikal.view;
 
+import com.github.lgooddatepicker.components.DatePicker;
+import java.beans.Beans;
+import java.sql.SQLException;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.swing.JOptionPane;
+import javax.swing.table.DefaultTableModel;
+import mina.cikal.dao.HasilSortirDAO;
+import mina.cikal.dao.PembenihanDAO;
+import mina.cikal.model.BakSortir;
+import mina.cikal.model.HasilSortir;
+import mina.cikal.model.Pembenihan;
+import mina.cikal.util.DatePickerUtil;
+
 /**
  * HasilSortirView - Form Pencatatan Hasil Sortir Benih per Bak (1-10)
- * Sistem Informasi Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal (Tahap 1 Prototipe UI)
+ * Sistem Informasi Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal
  * 
  * @author azlir
  */
 public class HasilSortirView extends javax.swing.JPanel {
 
+    private final PembenihanDAO pembenihanDAO = new PembenihanDAO();
+    private final HasilSortirDAO hasilSortirDAO = new HasilSortirDAO();
+    private DatePicker dpTanggalSortir;
+
+    private List<Pembenihan> listPembenihan = new ArrayList<>();
+    private List<BakSortir> listBak = new ArrayList<>();
+    private List<HasilSortir> listHasil = new ArrayList<>();
+    private int selectedIdHasil = -1;
+    private boolean isPopulating = false;
+    private final DecimalFormat intFormat;
+
     /**
      * Creates new form HasilSortirView
      */
     public HasilSortirView() {
+        this(-1);
+    }
+
+    /**
+     * Membuka form HasilSortirView dengan siklus pembenihan tertentu terpilih secara awal.
+     */
+    public HasilSortirView(int initialIdPembenihan) {
+        DecimalFormatSymbols sym = DecimalFormatSymbols.getInstance(Locale.of("id", "ID"));
+        sym.setGroupingSeparator('.');
+        this.intFormat = new DecimalFormat("#,##0", sym);
+
         initComponents();
+        dpTanggalSortir = DatePickerUtil.replaceTextField(pnlFormInput, txtTanggalSortir, false);
+        initEvents();
+
+        if (!Beans.isDesignTime()) {
+            loadReferensi(initialIdPembenihan);
+            resetForm();
+        }
+    }
+
+    private void initEvents() {
+        cmbPembenihan.addActionListener(e -> {
+            if (!isPopulating) {
+                loadHasilSortirTable();
+                resetForm();
+            }
+        });
+
+        cmbBakSortir.addActionListener(e -> {
+            if (!isPopulating) {
+                updateInfoBak();
+            }
+        });
+
+        btnSimpan.addActionListener(e -> simpanHasilSortir());
+        btnUbah.addActionListener(e -> ubahHasilSortir());
+        btnHapus.addActionListener(e -> hapusHasilSortir());
+        btnBersihkan.addActionListener(e -> resetForm());
+
+        tblHasilSortir.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && !isPopulating) {
+                pilihBarisTabel();
+            }
+        });
+    }
+
+    private void loadReferensi(int initialIdPembenihan) {
+        isPopulating = true;
+        try {
+            cmbBakSortir.removeAllItems();
+            listBak = hasilSortirDAO.findAllBakSortir();
+            for (BakSortir b : listBak) {
+                cmbBakSortir.addItem(b.toString());
+            }
+            if (!listBak.isEmpty()) {
+                cmbBakSortir.setSelectedIndex(0);
+            }
+
+            cmbPembenihan.removeAllItems();
+            listPembenihan = pembenihanDAO.findAll();
+            int selectIdx = 0;
+            for (int i = 0; i < listPembenihan.size(); i++) {
+                Pembenihan p = listPembenihan.get(i);
+                cmbPembenihan.addItem(p.toString());
+                if (initialIdPembenihan > 0 && p.getIdPembenihan() == initialIdPembenihan) {
+                    selectIdx = i;
+                }
+            }
+            if (!listPembenihan.isEmpty()) {
+                cmbPembenihan.setSelectedIndex(selectIdx);
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, HasilSortirDAO.formatError(ex),
+                    "Kesalahan Basis Data", JOptionPane.ERROR_MESSAGE);
+        } finally {
+            isPopulating = false;
+        }
+        updateInfoBak();
+        loadHasilSortirTable();
+    }
+
+    private Pembenihan getSelectedPembenihan() {
+        int idx = cmbPembenihan.getSelectedIndex();
+        return (idx >= 0 && idx < listPembenihan.size()) ? listPembenihan.get(idx) : null;
+    }
+
+    private BakSortir getSelectedBak() {
+        int idx = cmbBakSortir.getSelectedIndex();
+        return (idx >= 0 && idx < listBak.size()) ? listBak.get(idx) : null;
+    }
+
+    private void updateInfoBak() {
+        BakSortir b = getSelectedBak();
+        lblInfoBak.setText(b != null ? b.formatInfo() : "Info bak sortir belum tersedia.");
+    }
+
+    private void loadHasilSortirTable() {
+        DefaultTableModel model = (DefaultTableModel) tblHasilSortir.getModel();
+        model.setRowCount(0);
+        Pembenihan p = getSelectedPembenihan();
+        if (p == null) {
+            listHasil = new ArrayList<>();
+            lblTotalBenih.setText("Total benih hasil sortir siklus ini: 0 ekor (dihitung otomatis, tidak disimpan)");
+            return;
+        }
+        try {
+            listHasil = hasilSortirDAO.findByPembenihan(p.getIdPembenihan());
+            for (HasilSortir hs : listHasil) {
+                String diam = hs.getDiameterLubangMm() != null
+                        ? hs.getDiameterLubangMm().stripTrailingZeros().toPlainString() + " mm"
+                        : "-";
+                model.addRow(new Object[]{
+                    "Bak " + hs.getNomorBak(),
+                    hs.getUkuranMinCm() + "-" + hs.getUkuranMaxCm() + " cm",
+                    diam,
+                    DatePickerUtil.formatTanggal(hs.getTanggalSortir()),
+                    intFormat.format(hs.getJumlahBenih())
+                });
+            }
+            long total = hasilSortirDAO.hitungTotalBenih(p.getIdPembenihan());
+            lblTotalBenih.setText("Total benih hasil sortir siklus ini: " + intFormat.format(total)
+                    + " ekor (dihitung otomatis, tidak disimpan)");
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, HasilSortirDAO.formatError(ex),
+                    "Kesalahan Basis Data", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void resetForm() {
+        selectedIdHasil = -1;
+        tblHasilSortir.clearSelection();
+        if (!listBak.isEmpty()) {
+            cmbBakSortir.setSelectedIndex(0);
+        }
+        if (dpTanggalSortir != null) {
+            dpTanggalSortir.setDate(LocalDate.now());
+        }
+        txtJumlahBenih.setText("");
+        updateInfoBak();
+    }
+
+    private void pilihBarisTabel() {
+        int row = tblHasilSortir.getSelectedRow();
+        if (row < 0 || row >= listHasil.size()) {
+            return;
+        }
+        HasilSortir hs = listHasil.get(row);
+        selectedIdHasil = hs.getIdHasil();
+        isPopulating = true;
+        try {
+            for (int i = 0; i < listBak.size(); i++) {
+                if (listBak.get(i).getIdBak() == hs.getIdBak()) {
+                    cmbBakSortir.setSelectedIndex(i);
+                    break;
+                }
+            }
+        } finally {
+            isPopulating = false;
+        }
+        updateInfoBak();
+        dpTanggalSortir.setDate(hs.getTanggalSortir() != null ? hs.getTanggalSortir().toLocalDate() : null);
+        txtJumlahBenih.setText(String.valueOf(hs.getJumlahBenih()));
+    }
+
+    private HasilSortir buildAndValidateInput() {
+        Pembenihan p = getSelectedPembenihan();
+        if (p == null) {
+            JOptionPane.showMessageDialog(this, "Belum ada siklus pembenihan terpilih. Tambahkan data pembenihan terlebih dahulu.",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        BakSortir b = getSelectedBak();
+        if (b == null) {
+            JOptionPane.showMessageDialog(this, "Pilih bak sortir terlebih dahulu.",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        LocalDate tglSortir = DatePickerUtil.readValidatedDate(dpTanggalSortir, "Tanggal sortir", true);
+        if (tglSortir == null) {
+            return null;
+        }
+
+        String jmlStr = txtJumlahBenih.getText().trim().replace(".", "").replace(",", "");
+        if (jmlStr.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Jumlah benih (ekor) wajib diisi.",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            txtJumlahBenih.requestFocus();
+            return null;
+        }
+        int jumlahBenih;
+        try {
+            jumlahBenih = Integer.parseInt(jmlStr);
+            if (jumlahBenih < 0) {
+                JOptionPane.showMessageDialog(this, "Jumlah benih tidak boleh bernilai negatif.",
+                        "Validasi Input", JOptionPane.WARNING_MESSAGE);
+                txtJumlahBenih.requestFocus();
+                return null;
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Jumlah benih harus berupa angka bulat positif (contoh: 18500).",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            txtJumlahBenih.requestFocus();
+            return null;
+        }
+
+        HasilSortir hs = new HasilSortir();
+        hs.setIdHasil(selectedIdHasil);
+        hs.setIdPembenihan(p.getIdPembenihan());
+        hs.setIdBak(b.getIdBak());
+        hs.setTanggalSortir(DatePickerUtil.toSqlDate(tglSortir));
+        hs.setJumlahBenih(jumlahBenih);
+        return hs;
+    }
+
+    private void simpanHasilSortir() {
+        HasilSortir hs = buildAndValidateInput();
+        if (hs == null) {
+            return;
+        }
+        try {
+            hasilSortirDAO.insert(hs);
+            JOptionPane.showMessageDialog(this, "Hasil sortir berhasil disimpan.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadHasilSortirTable();
+            resetForm();
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, HasilSortirDAO.formatError(ex),
+                    "Gagal Menyimpan Hasil Sortir", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void ubahHasilSortir() {
+        if (selectedIdHasil <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris hasil sortir pada tabel yang ingin diubah terlebih dahulu.",
+                    "Pilih Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        HasilSortir hs = buildAndValidateInput();
+        if (hs == null) {
+            return;
+        }
+        try {
+            hasilSortirDAO.update(hs);
+            JOptionPane.showMessageDialog(this, "Hasil sortir berhasil diperbarui.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadHasilSortirTable();
+            resetForm();
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, HasilSortirDAO.formatError(ex),
+                    "Gagal Mengubah Hasil Sortir", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void hapusHasilSortir() {
+        if (selectedIdHasil <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris hasil sortir pada tabel yang ingin dihapus terlebih dahulu.",
+                    "Pilih Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int konfirmasi = JOptionPane.showConfirmDialog(
+                this,
+                "Hapus catatan hasil sortir untuk \"" + cmbBakSortir.getSelectedItem() + "\"?",
+                "Konfirmasi Hapus",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE
+        );
+        if (konfirmasi != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            hasilSortirDAO.delete(selectedIdHasil);
+            JOptionPane.showMessageDialog(this, "Hasil sortir berhasil dihapus.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadHasilSortirTable();
+            resetForm();
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, HasilSortirDAO.formatError(ex),
+                    "Gagal Menghapus Hasil Sortir", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     /**

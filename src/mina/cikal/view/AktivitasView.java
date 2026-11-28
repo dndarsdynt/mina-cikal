@@ -4,19 +4,278 @@
  */
 package mina.cikal.view;
 
+import com.github.lgooddatepicker.components.DatePicker;
+import java.beans.Beans;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.JOptionPane;
+import javax.swing.table.DefaultTableModel;
+import mina.cikal.dao.AktivitasDAO;
+import mina.cikal.dao.PembenihanDAO;
+import mina.cikal.model.AktivitasPembenihan;
+import mina.cikal.model.Pembenihan;
+import mina.cikal.util.DatePickerUtil;
+
 /**
  * AktivitasView - Form Pencatatan Aktivitas Harian Pembenihan
- * Sistem Informasi Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal (Tahap 1 Prototipe UI)
+ * Sistem Informasi Pencatatan Pembenihan Ikan Lele UMKM Mina Cikal
  * 
  * @author azlir
  */
 public class AktivitasView extends javax.swing.JPanel {
 
+    private final PembenihanDAO pembenihanDAO = new PembenihanDAO();
+    private final AktivitasDAO aktivitasDAO = new AktivitasDAO();
+    private DatePicker dpTanggal;
+
+    private List<Pembenihan> listPembenihan = new ArrayList<>();
+    private List<AktivitasPembenihan> listAktivitas = new ArrayList<>();
+    private int selectedIdAktivitas = -1;
+    private boolean isPopulating = false;
+
     /**
      * Creates new form AktivitasView
      */
     public AktivitasView() {
+        this(-1);
+    }
+
+    /**
+     * Membuka form AktivitasView dengan siklus pembenihan tertentu terpilih secara awal.
+     */
+    public AktivitasView(int initialIdPembenihan) {
         initComponents();
+        dpTanggal = DatePickerUtil.replaceTextField(pnlFormInput, txtTanggal, false);
+        initEvents();
+
+        if (!Beans.isDesignTime()) {
+            loadPembenihanCombo(initialIdPembenihan);
+            resetForm();
+        }
+    }
+
+    private void initEvents() {
+        cmbPembenihan.addActionListener(e -> {
+            if (!isPopulating) {
+                onPembenihanChanged();
+            }
+        });
+
+        btnUbah.addActionListener(e -> ubahAktivitas());
+        btnHapus.addActionListener(e -> hapusAktivitas());
+        btnBersihkan.addActionListener(e -> resetForm());
+
+        tblAktivitas.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && !isPopulating) {
+                pilihBarisTabel();
+            }
+        });
+    }
+
+    private void loadPembenihanCombo(int initialIdPembenihan) {
+        isPopulating = true;
+        try {
+            cmbPembenihan.removeAllItems();
+            listPembenihan = pembenihanDAO.findAll();
+            int selectIdx = 0;
+            for (int i = 0; i < listPembenihan.size(); i++) {
+                Pembenihan p = listPembenihan.get(i);
+                cmbPembenihan.addItem(p.toString());
+                if (initialIdPembenihan > 0 && p.getIdPembenihan() == initialIdPembenihan) {
+                    selectIdx = i;
+                }
+            }
+            if (!listPembenihan.isEmpty()) {
+                cmbPembenihan.setSelectedIndex(selectIdx);
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, PembenihanDAO.formatError(ex),
+                    "Kesalahan Basis Data", JOptionPane.ERROR_MESSAGE);
+        } finally {
+            isPopulating = false;
+        }
+        onPembenihanChanged();
+    }
+
+    private Pembenihan getSelectedPembenihan() {
+        int idx = cmbPembenihan.getSelectedIndex();
+        if (idx >= 0 && idx < listPembenihan.size()) {
+            return listPembenihan.get(idx);
+        }
+        return null;
+    }
+
+    private void onPembenihanChanged() {
+        Pembenihan p = getSelectedPembenihan();
+        if (p == null) {
+            lblInfoPasangan.setText("Belum ada siklus pembenihan yang tercatat.");
+            ((DefaultTableModel) tblAktivitas.getModel()).setRowCount(0);
+            listAktivitas.clear();
+            return;
+        }
+        lblInfoPasangan.setText("Kolam: [" + p.getKodeKolam() + "]  |  Jantan: [" + p.getKodeJantan()
+                + "]  |  Betina: [" + p.getKodeBetina() + "]  |  Strain: " + p.getStrainJantan());
+        loadAktivitasTable();
+        resetForm();
+    }
+
+    private void loadAktivitasTable() {
+        DefaultTableModel model = (DefaultTableModel) tblAktivitas.getModel();
+        model.setRowCount(0);
+        Pembenihan p = getSelectedPembenihan();
+        if (p == null) {
+            listAktivitas = new ArrayList<>();
+            return;
+        }
+        try {
+            listAktivitas = aktivitasDAO.findByPembenihan(p.getIdPembenihan());
+            int no = 1;
+            for (AktivitasPembenihan a : listAktivitas) {
+                model.addRow(new Object[]{
+                    no++,
+                    DatePickerUtil.formatTanggal(a.getTanggalAktivitas()),
+                    a.getJenisAktivitas(),
+                    a.getJenisPakan() != null ? a.getJenisPakan() : "-",
+                    a.getKeterangan() != null ? a.getKeterangan() : "-"
+                });
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, AktivitasDAO.formatError(ex),
+                    "Kesalahan Basis Data", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void resetForm() {
+        selectedIdAktivitas = -1;
+        tblAktivitas.clearSelection();
+        if (dpTanggal != null) {
+            dpTanggal.setDate(LocalDate.now());
+        }
+        cmbJenisAktivitas.setSelectedIndex(0);
+        cmbJenisPakan.setSelectedIndex(0);
+        cmbJenisPakan.setEnabled(false);
+        txtKeterangan.setText("");
+    }
+
+    private void pilihBarisTabel() {
+        int row = tblAktivitas.getSelectedRow();
+        if (row < 0 || row >= listAktivitas.size()) {
+            return;
+        }
+        AktivitasPembenihan a = listAktivitas.get(row);
+        selectedIdAktivitas = a.getIdAktivitas();
+        dpTanggal.setDate(a.getTanggalAktivitas() != null ? a.getTanggalAktivitas().toLocalDate() : null);
+        cmbJenisAktivitas.setSelectedItem(a.getJenisAktivitas());
+        boolean isPakan = "Pemberian Pakan".equals(a.getJenisAktivitas());
+        cmbJenisPakan.setEnabled(isPakan);
+        if (isPakan && a.getJenisPakan() != null) {
+            cmbJenisPakan.setSelectedItem(a.getJenisPakan());
+        }
+        txtKeterangan.setText(a.getKeterangan() != null ? a.getKeterangan() : "");
+    }
+
+    private AktivitasPembenihan buildAndValidateInput() {
+        Pembenihan p = getSelectedPembenihan();
+        if (p == null) {
+            JOptionPane.showMessageDialog(this, "Belum ada siklus pembenihan terpilih. Tambahkan data pembenihan terlebih dahulu.",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        LocalDate tgl = DatePickerUtil.readValidatedDate(dpTanggal, "Tanggal aktivitas", true);
+        if (tgl == null) {
+            return null;
+        }
+        String jenisAktivitas = (String) cmbJenisAktivitas.getSelectedItem();
+        String jenisPakan = "Pemberian Pakan".equals(jenisAktivitas)
+                ? (String) cmbJenisPakan.getSelectedItem()
+                : null;
+        String ket = txtKeterangan.getText().trim();
+        if (ket.length() > 255) {
+            JOptionPane.showMessageDialog(this, "Keterangan maksimal 255 karakter.",
+                    "Validasi Input", JOptionPane.WARNING_MESSAGE);
+            txtKeterangan.requestFocus();
+            return null;
+        }
+        return new AktivitasPembenihan(
+                selectedIdAktivitas,
+                p.getIdPembenihan(),
+                DatePickerUtil.toSqlDate(tgl),
+                jenisAktivitas,
+                jenisPakan,
+                ket
+        );
+    }
+
+    private void simpanAktivitas() {
+        AktivitasPembenihan a = buildAndValidateInput();
+        if (a == null) {
+            return;
+        }
+        try {
+            aktivitasDAO.insert(a);
+            String msg = "Aktivitas pembenihan berhasil disimpan.";
+            if ("Pemijahan".equals(a.getJenisAktivitas())) {
+                msg += "\nStatus pasangan indukan otomatis masuk masa Istirahat (AB-12).";
+            }
+            JOptionPane.showMessageDialog(this, msg, "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadAktivitasTable();
+            resetForm();
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, AktivitasDAO.formatError(ex),
+                    "Gagal Menyimpan Aktivitas", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void ubahAktivitas() {
+        if (selectedIdAktivitas <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris riwayat aktivitas pada tabel yang ingin diubah terlebih dahulu.",
+                    "Pilih Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        AktivitasPembenihan a = buildAndValidateInput();
+        if (a == null) {
+            return;
+        }
+        try {
+            aktivitasDAO.update(a);
+            JOptionPane.showMessageDialog(this, "Data aktivitas berhasil diperbarui.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadAktivitasTable();
+            resetForm();
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, AktivitasDAO.formatError(ex),
+                    "Gagal Mengubah Aktivitas", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void hapusAktivitas() {
+        if (selectedIdAktivitas <= 0) {
+            JOptionPane.showMessageDialog(this, "Pilih baris riwayat aktivitas pada tabel yang ingin dihapus terlebih dahulu.",
+                    "Pilih Data", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int konfirmasi = JOptionPane.showConfirmDialog(
+                this,
+                "Hapus catatan aktivitas \"" + cmbJenisAktivitas.getSelectedItem() + "\"?",
+                "Konfirmasi Hapus",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE
+        );
+        if (konfirmasi != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            aktivitasDAO.delete(selectedIdAktivitas);
+            JOptionPane.showMessageDialog(this, "Data aktivitas berhasil dihapus.",
+                    "Sukses", JOptionPane.INFORMATION_MESSAGE);
+            loadAktivitasTable();
+            resetForm();
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, AktivitasDAO.formatError(ex),
+                    "Gagal Menghapus Aktivitas", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     /**
@@ -257,7 +516,7 @@ public class AktivitasView extends javax.swing.JPanel {
     }//GEN-LAST:event_cmbJenisAktivitasActionPerformed
 
     private void btnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_btnSimpanActionPerformed
-        // TODO add your handling code here:
+        simpanAktivitas();
     }//GEN-LAST:event_btnSimpanActionPerformed
 
 
