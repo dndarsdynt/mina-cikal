@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import javax.swing.JOptionPane;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import mina.cikal.dao.UserDAO;
 import mina.cikal.model.User;
@@ -63,13 +65,30 @@ public class AkunPetugasView extends javax.swing.JPanel {
                 pilihBarisTabel();
             }
         });
+
+        txtCari.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                loadData();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                loadData();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                loadData();
+            }
+        });
     }
 
     public void loadData() {
         DefaultTableModel model = (DefaultTableModel) tblPetugas.getModel();
         model.setRowCount(0);
         try {
-            listPetugas = userDAO.findAllPetugas();
+            listPetugas = userDAO.findAllPetugas(txtCari.getText());
             for (User u : listPetugas) {
                 model.addRow(new Object[]{
                     u.getUsername(),
@@ -276,6 +295,8 @@ public class AkunPetugasView extends javax.swing.JPanel {
         btnUbah = new javax.swing.JButton();
         btnHapus = new javax.swing.JButton();
         btnBersihkan = new javax.swing.JButton();
+        lblCari = new javax.swing.JLabel();
+        txtCari = new javax.swing.JTextField();
         lblDaftarAkun = new javax.swing.JLabel();
         scrollTabel = new javax.swing.JScrollPane();
         tblPetugas = new javax.swing.JTable();
@@ -396,6 +417,12 @@ public class AkunPetugasView extends javax.swing.JPanel {
         btnBersihkan.setForeground(new java.awt.Color(33, 37, 41));
         btnBersihkan.setText("Bersihkan");
 
+        lblCari.setFont(new java.awt.Font("Segoe UI", 1, 12)); // NOI18N
+        lblCari.setForeground(new java.awt.Color(33, 58, 73));
+        lblCari.setText("Cari:");
+
+        txtCari.setFont(new java.awt.Font("Segoe UI", 0, 12)); // NOI18N
+
         lblDaftarAkun.setFont(new java.awt.Font("Segoe UI", 1, 13)); // NOI18N
         lblDaftarAkun.setForeground(new java.awt.Color(33, 37, 41));
         lblDaftarAkun.setText("Daftar akun Petugas (akun Pemilik tidak dapat dihapus dari form ini)");
@@ -440,7 +467,11 @@ public class AkunPetugasView extends javax.swing.JPanel {
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
                         .addComponent(btnHapus, javax.swing.GroupLayout.PREFERRED_SIZE, 100, javax.swing.GroupLayout.PREFERRED_SIZE)
                         .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                        .addComponent(btnBersihkan, javax.swing.GroupLayout.PREFERRED_SIZE, 100, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                        .addComponent(btnBersihkan, javax.swing.GroupLayout.PREFERRED_SIZE, 100, javax.swing.GroupLayout.PREFERRED_SIZE)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 160, Short.MAX_VALUE)
+                        .addComponent(lblCari)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                        .addComponent(txtCari, javax.swing.GroupLayout.PREFERRED_SIZE, 180, javax.swing.GroupLayout.PREFERRED_SIZE)))
                 .addGap(25, 25, 25))
         );
         layout.setVerticalGroup(
@@ -455,7 +486,9 @@ public class AkunPetugasView extends javax.swing.JPanel {
                     .addComponent(btnTambah, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(btnUbah, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE)
                     .addComponent(btnHapus, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE)
-                    .addComponent(btnBersihkan, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE))
+                    .addComponent(btnBersihkan, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(txtCari, javax.swing.GroupLayout.PREFERRED_SIZE, 30, javax.swing.GroupLayout.PREFERRED_SIZE)
+                    .addComponent(lblCari))
                 .addGap(18, 18, 18)
                 .addComponent(lblDaftarAkun)
                 .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
@@ -471,6 +504,7 @@ public class AkunPetugasView extends javax.swing.JPanel {
     private javax.swing.JButton btnTambah;
     private javax.swing.JButton btnUbah;
     private javax.swing.JCheckBox chkAkunAktif;
+    private javax.swing.JLabel lblCari;
     private javax.swing.JLabel lblDaftarAkun;
     private javax.swing.JLabel lblJudul;
     private javax.swing.JLabel lblKataSandi;
@@ -481,6 +515,7 @@ public class AkunPetugasView extends javax.swing.JPanel {
     private javax.swing.JPanel pnlFormInput;
     private javax.swing.JScrollPane scrollTabel;
     private javax.swing.JTable tblPetugas;
+    private javax.swing.JTextField txtCari;
     private javax.swing.JPasswordField txtKataSandi;
     private javax.swing.JPasswordField txtKonfirmasiSandi;
     private javax.swing.JTextField txtNamaLengkap;

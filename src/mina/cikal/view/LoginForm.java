@@ -81,7 +81,6 @@ public class LoginForm extends javax.swing.JFrame {
     // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
     private void initComponents() {
 
-        lblLogo = new javax.swing.JLabel();
         lblJudulApp = new javax.swing.JLabel();
         lblSubjudul = new javax.swing.JLabel();
         lblUsername = new javax.swing.JLabel();
@@ -96,12 +95,6 @@ public class LoginForm extends javax.swing.JFrame {
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
         setTitle("Login - Pencatatan Pembenihan Lele Mina Cikal");
         setResizable(false);
-
-        lblLogo.setBackground(new java.awt.Color(27, 73, 101));
-        lblLogo.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
-        lblLogo.setForeground(new java.awt.Color(27, 73, 101));
-        lblLogo.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        lblLogo.setText("[ LOGO ]");
 
         lblJudulApp.setFont(new java.awt.Font("Segoe UI", 1, 16)); // NOI18N
         lblJudulApp.setForeground(new java.awt.Color(27, 73, 101));
@@ -165,17 +158,11 @@ public class LoginForm extends javax.swing.JFrame {
                         .addComponent(btnKeluar, javax.swing.GroupLayout.PREFERRED_SIZE, 175, javax.swing.GroupLayout.PREFERRED_SIZE))
                     .addComponent(lblPesanError, javax.swing.GroupLayout.DEFAULT_SIZE, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
                 .addContainerGap(50, Short.MAX_VALUE))
-            .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
-                .addComponent(lblLogo, javax.swing.GroupLayout.PREFERRED_SIZE, 90, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))
         );
         layout.setVerticalGroup(
             layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
             .addGroup(layout.createSequentialGroup()
-                .addGap(30, 30, 30)
-                .addComponent(lblLogo, javax.swing.GroupLayout.PREFERRED_SIZE, 45, javax.swing.GroupLayout.PREFERRED_SIZE)
-                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
+                .addGap(28, 28, 28)
                 .addComponent(lblJudulApp)
                 .addGap(4, 4, 4)
                 .addComponent(lblSubjudul)
@@ -248,7 +235,6 @@ public class LoginForm extends javax.swing.JFrame {
     private javax.swing.JButton btnMasuk;
     private javax.swing.JCheckBox chkShowPassword;
     private javax.swing.JLabel lblJudulApp;
-    private javax.swing.JLabel lblLogo;
     private javax.swing.JLabel lblPassword;
     private javax.swing.JLabel lblPesanError;
     private javax.swing.JLabel lblSubjudul;

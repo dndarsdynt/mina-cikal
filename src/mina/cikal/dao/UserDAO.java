@@ -47,15 +47,36 @@ public class UserDAO {
      * Mengambil seluruh daftar akun ber-peran Petugas (khusus Pemilik, KF-13).
      */
     public List<User> findAllPetugas() throws SQLException {
+        return findAllPetugas(null);
+    }
+
+    /**
+     * Mengambil daftar akun ber-peran Petugas dengan filter pencarian opsional (khusus Pemilik, KF-13).
+     */
+    public List<User> findAllPetugas(String keyword) throws SQLException {
         UserSession.requirePemilik();
         List<User> list = new ArrayList<>();
-        String sql = "SELECT id_user, username, nama_lengkap, peran, status_aktif, created_at "
-                + "FROM users WHERE peran = 'Petugas' ORDER BY id_user ASC";
+        boolean hasKeyword = keyword != null && !keyword.trim().isEmpty();
+        String sql = hasKeyword
+                ? "SELECT id_user, username, nama_lengkap, peran, status_aktif, created_at "
+                  + "FROM users WHERE peran = 'Petugas' "
+                  + "AND (username LIKE ? OR nama_lengkap LIKE ? "
+                  + "OR CASE WHEN status_aktif = 1 THEN 'Aktif' ELSE 'Nonaktif' END LIKE ?) "
+                  + "ORDER BY id_user ASC"
+                : "SELECT id_user, username, nama_lengkap, peran, status_aktif, created_at "
+                  + "FROM users WHERE peran = 'Petugas' ORDER BY id_user ASC";
         try (Connection conn = KoneksiDB.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                list.add(mapUser(rs));
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (hasKeyword) {
+                String pattern = "%" + keyword.trim() + "%";
+                ps.setString(1, pattern);
+                ps.setString(2, pattern);
+                ps.setString(3, pattern);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapUser(rs));
+                }
             }
         }
         return list;
